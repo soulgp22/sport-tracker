@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "programs": [
+    {
+      "name": "Mode Plancher — 10 min par jour",
+      "days": [
+        {
+          "name": "Plancher",
+          "exercises": [
+            {
+              "exerciseName": "Pushups",
+              "alternativeExerciseNames": [
+                "Incline Push-Up"
+              ],
+              "sets": [
+                {
+                  "reps": 8,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 8,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 8,
+                  "weight": 0,
+                  "restSeconds": 30
+                }
+              ]
+            },
+            {
+              "exerciseName": "Bodyweight Squat",
+              "alternativeExerciseNames": [
+                "Split Squats"
+              ],
+              "sets": [
+                {
+                  "reps": 15,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 15,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 15,
+                  "weight": 0,
+                  "restSeconds": 30
+                }
+              ]
+            },
+            {
+              "exerciseName": "Plank",
+              "alternativeExerciseNames": [
+                "Dead Bug"
+              ],
+              "sets": [
+                {
+                  "reps": 30,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 30,
+                  "weight": 0,
+                  "restSeconds": 30
+                },
+                {
+                  "reps": 30,
+                  "weight": 0,
+                  "restSeconds": 30
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

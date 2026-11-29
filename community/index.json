@@ -699,6 +699,84 @@
       }
     },
     {
+      "id": "mode-survie-maison",
+      "name": "Mode Survie — 25 min à la maison",
+      "description": "Une séance maison de 25 minutes, à faire 2 fois par semaine, pour conserver ses acquis quand la vie déborde. Poids du corps uniquement, 2 répétitions en réserve, descente lente. Les Split Squats et le pont fessier se comptent par jambe ; Plank est compté en secondes.",
+      "author": "Platelift",
+      "level": "intermediate",
+      "goal": "Conserver force et masse avec le minimum de temps",
+      "equipment": "Aucun matériel (une table solide pour le rowing inversé)",
+      "sessionsPerWeek": 2,
+      "sessionMinutes": 25,
+      "progression": "Pas de progression recherchée : l'objectif est le maintien. Gardez 2 répétitions en réserve et ralentissez la descente (3 secondes) quand le poids du corps devient trop léger.",
+      "tags": [
+        "maintien",
+        "domicile",
+        "sans matériel",
+        "25 minutes"
+      ],
+      "file": "mode-survie-maison.json",
+      "daysCount": 1,
+      "exercisesCount": 5,
+      "equipmentProfileIds": [
+        "bodyweight"
+      ],
+      "nameI18n": {
+        "en": "Survival Mode — 25 min at Home",
+        "es": "Modo Supervivencia — 25 min en casa",
+        "de": "Überlebensmodus — 25 Min. zuhause"
+      },
+      "descriptionI18n": {
+        "en": "One 25-minute home session, twice a week, to keep your gains when life gets in the way. Bodyweight only, 2 reps in reserve, slow lowering. Split squats and glute bridges are counted per leg; Plank is counted in seconds.",
+        "es": "Una sesión en casa de 25 minutos, 2 veces por semana, para conservar lo ganado cuando la vida se complica. Solo peso corporal, 2 repeticiones en reserva, bajada lenta. Split squats y puente de glúteos se cuentan por pierna; Plank se cuenta en segundos.",
+        "de": "Eine 25-minütige Einheit zuhause, zweimal pro Woche, um den Trainingsstand zu halten, wenn der Alltag überhandnimmt. Nur Körpergewicht, 2 Wiederholungen in Reserve, langsames Absenken. Split Squats und Glute Bridge zählen pro Bein; Plank wird in Sekunden gezählt."
+      },
+      "goalI18n": {
+        "en": "Maintain strength and mass in minimal time",
+        "es": "Mantener fuerza y masa con el mínimo de tiempo",
+        "de": "Kraft und Masse mit minimalem Zeitaufwand erhalten"
+      }
+    },
+    {
+      "id": "mode-plancher-10-min",
+      "name": "Mode Plancher — 10 min par jour",
+      "description": "Le minimum quotidien pour ne pas couper le fil : trois mouvements, trois tours, 10 minutes, sans matériel ni échauffement. Un seul tour compte déjà. Plank est compté en secondes.",
+      "author": "Platelift",
+      "level": "beginner",
+      "goal": "Garder l'habitude dans les périodes difficiles",
+      "equipment": "Aucun matériel",
+      "sessionsPerWeek": 7,
+      "sessionMinutes": 10,
+      "progression": "Aucune : ce programme sert à tenir, pas à progresser. Quand l'énergie revient, passez à un programme plus complet.",
+      "tags": [
+        "minimum",
+        "quotidien",
+        "sans matériel",
+        "10 minutes"
+      ],
+      "file": "mode-plancher-10-min.json",
+      "daysCount": 1,
+      "exercisesCount": 3,
+      "equipmentProfileIds": [
+        "bodyweight"
+      ],
+      "nameI18n": {
+        "en": "Floor Mode — 10 min a Day",
+        "es": "Modo Mínimo — 10 min al día",
+        "de": "Minimalmodus — 10 Min. pro Tag"
+      },
+      "descriptionI18n": {
+        "en": "The daily minimum to keep the habit alive: three moves, three rounds, 10 minutes, no equipment and no warm-up. A single round already counts. Plank is counted in seconds.",
+        "es": "El mínimo diario para no perder el hilo: tres movimientos, tres rondas, 10 minutos, sin material ni calentamiento. Una sola ronda ya cuenta. Plank se cuenta en segundos.",
+        "de": "Das tägliche Minimum, um dranzubleiben: drei Übungen, drei Runden, 10 Minuten, ohne Geräte und ohne Aufwärmen. Schon eine Runde zählt. Plank wird in Sekunden gezählt."
+      },
+      "goalI18n": {
+        "en": "Keep the habit through hard times",
+        "es": "Mantener el hábito en los periodos difíciles",
+        "de": "Die Gewohnheit in schwierigen Phasen halten"
+      }
+    },
+    {
       "id": "bodyweight-muscle-beginner",
       "name": "Poids du corps — Hypertrophie — Débutant",
       "description": "Programme hypertrophie niveau débutant, 3 séances par semaine, poids du corps (barre de traction ou table pour les tirages).",
