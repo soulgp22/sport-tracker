@@ -46,3 +46,20 @@ export function eachDayKey(from: Date, to: Date): string[] {
   }
   return keys;
 }
+
+const BARE_DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Jour LOCAL d'une date enregistree, quel que soit son format.
+ *
+ * Les donnees stockees melangent deux formats : une cle nue AAAA-MM-JJ (journal
+ * alimentaire), qui designe deja un jour et se prend telle quelle, et un
+ * horodatage ISO en UTC (seances, pesees), a convertir. Couper l'ISO a dix
+ * caracteres donnait le jour UTC : une pesee de 0 h 30 ecrasait celle de la
+ * veille.
+ */
+export function storedDayKey(value: string): string {
+  if (BARE_DAY_KEY.test(value)) return value;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value.slice(0, 10) : localDayKey(date);
+}

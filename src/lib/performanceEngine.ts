@@ -14,6 +14,7 @@ import type {
   StrengthFamily,
   StrengthLevel,
 } from '../types/performance';
+import { localDayKey, localMonthKey, startOfLocalDay, storedDayKey } from './dateKeys';
 
 interface AnalyzeExerciseInput {
   exerciseId: string;
@@ -102,10 +103,10 @@ export function getExerciseRecords(
   let previousBest = 0;
 
   for (const session of sorted) {
-    const exercise = session.exercises.find((item) => item.exerciseId === exerciseId);
-    if (!exercise) continue;
-
-    const estimates = exercise.sets
+    // Un meme exercice peut figurer deux fois (remplacement en cours de seance).
+    const estimates = session.exercises
+      .filter((item) => item.exerciseId === exerciseId)
+      .flatMap((item) => item.sets)
       .filter((set) => set.completed)
       .map((set) => ({ set, estimate: estimateOneRepMax(set.actualWeight, set.actualReps) }))
       .filter((item): item is typeof item & { estimate: OneRepMaxEstimate } => item.estimate !== null)
@@ -240,13 +241,15 @@ export function analyzeExercisePerformance({
   };
 }
 
-/** Lundi (UTC) de la semaine, cle AAAA-MM-JJ : meme semaine que calculateConsistencyMetrics. */
+/**
+ * Lundi de la semaine LOCALE, cle AAAA-MM-JJ : meme semaine que
+ * calculateConsistencyMetrics. Une seance du lundi a 0 h 30 appartient a la
+ * semaine qui commence, pas a la precedente (ce que donnait le calcul en UTC).
+ */
 export function weekStartKey(value: string | Date) {
-  const date = typeof value === 'string' ? new Date(value) : new Date(value);
-  const utcDay = date.getUTCDay();
-  const offset = utcDay === 0 ? -6 : 1 - utcDay;
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
+  const day = startOfLocalDay(typeof value === 'string' ? storedDayKey(value) : localDayKey(value));
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  return localDayKey(day);
 }
 
 export function calculateConsistencyMetrics(
@@ -256,17 +259,21 @@ export function calculateConsistencyMetrics(
   now = new Date()
 ): ConsistencyMetrics {
   const currentWeek = weekStartKey(now);
-  const currentMonth = now.toISOString().slice(0, 7);
+  const currentMonth = localMonthKey(now);
   const thisWeek = sessions.filter((session) => weekStartKey(session.date) === currentWeek).length;
-  const thisMonth = sessions.filter((session) => session.date.slice(0, 7) === currentMonth).length;
+  const thisMonth = sessions.filter(
+    (session) => storedDayKey(session.date).slice(0, 7) === currentMonth
+  ).length;
   const activeWeeks = new Set(sessions.map((session) => weekStartKey(session.date)));
 
-  let cursor = new Date(`${currentWeek}T00:00:00.000Z`);
-  if (!activeWeeks.has(currentWeek)) cursor.setUTCDate(cursor.getUTCDate() - 7);
+  // Dates locales de bout en bout : retirer 7 jours de calendrier, et non
+  // 7 x 24 h, garde le lundi au passage a l'heure d'ete ou d'hiver.
+  const cursor = startOfLocalDay(currentWeek);
+  if (!activeWeeks.has(currentWeek)) cursor.setDate(cursor.getDate() - 7);
   let weeklyStreak = 0;
-  while (activeWeeks.has(weekStartKey(cursor))) {
+  while (activeWeeks.has(localDayKey(cursor))) {
     weeklyStreak += 1;
-    cursor.setUTCDate(cursor.getUTCDate() - 7);
+    cursor.setDate(cursor.getDate() - 7);
   }
 
   return {

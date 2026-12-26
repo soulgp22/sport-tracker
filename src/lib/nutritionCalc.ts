@@ -1,4 +1,5 @@
 import { colors } from '../constants/colors';
+import { localDayKey, startOfLocalDay, storedDayKey } from './dateKeys';
 import type { CalculatedNutrition, Food, FoodEntry, FoodUnit, NutritionGoals } from '../types';
 
 export type TrendBucket = 'day' | 'week' | 'month';
@@ -12,21 +13,6 @@ export interface CalorieTrend {
   points: CalorieTrendPoint[];
   averagePerDay: number;
 }
-
-const FRENCH_MONTH_LABELS = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-];
 
 function roundCalories(value: number) {
   return Math.round(value);
@@ -63,26 +49,19 @@ function sumNutrition(items: CalculatedNutrition[]): CalculatedNutrition {
   );
 }
 
-function formatDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function getRecentDateKeys(period: number) {
-  const today = new Date();
+function getRecentDateKeys(period: number, now: Date) {
+  const today = new Date(now);
   today.setHours(0, 0, 0, 0);
 
   return Array.from({ length: period }, (_, index) => {
     const date = new Date(today);
     date.setDate(today.getDate() - (period - 1 - index));
-    return formatDateKey(date);
+    return localDayKey(date);
   });
 }
 
 function getEntryDateKey(entry: FoodEntry) {
-  return entry.date.slice(0, 10);
+  return storedDayKey(entry.date);
 }
 
 function formatDayMonthLabel(dateKey: string) {
@@ -90,9 +69,8 @@ function formatDayMonthLabel(dateKey: string) {
   return `${day}/${month}`;
 }
 
-function formatMonthLabel(dateKey: string) {
-  const monthIndex = Number(dateKey.slice(5, 7)) - 1;
-  return FRENCH_MONTH_LABELS[monthIndex] ?? '';
+function formatMonthLabel(dateKey: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { month: 'short' }).format(startOfLocalDay(dateKey));
 }
 
 function referenceAmount(unit: FoodUnit): number {
@@ -158,9 +136,10 @@ export function calculateGoalProgress(
 export function getCalorieTrend(
   entries: FoodEntry[],
   days: number,
-  bucket: TrendBucket
+  bucket: TrendBucket,
+  { locale = 'fr-FR', now = new Date() }: { locale?: string; now?: Date } = {}
 ): CalorieTrend {
-  const dateKeys = getRecentDateKeys(days);
+  const dateKeys = getRecentDateKeys(days, now);
   const daySet = new Set(dateKeys);
   const caloriesByDate = new Map<string, number>();
 
@@ -221,7 +200,7 @@ export function getCalorieTrend(
       point.calories += day.calories;
     } else {
       monthlyPoints.set(monthKey, {
-        label: formatMonthLabel(day.date),
+        label: formatMonthLabel(day.date, locale),
         calories: day.calories,
       });
     }

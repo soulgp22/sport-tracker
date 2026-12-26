@@ -36,10 +36,53 @@ import type { ThemeColors } from '../../../../../theme/palettes';
 import { keyboardAvoidingBehavior, keyboardVerticalOffset } from '../../../../../constants/keyboard';
 import { useTranslation } from '../../../../../i18n/useTranslation';
 import { getRelatedExerciseIds } from '../../../../../lib/exerciseRelations';
+import { parseDecimalInput, parseIntegerInput } from '../../../../../lib/parseNumberInput';
 import type { CatalogExercise, ProgramExercise, ProgramSet } from '../../../../../types';
 import type { EquipmentProfileId } from '../../../../../types/equipment';
 
 const DEFAULT_SET: ProgramSet = { reps: 10, weight: 0, restSeconds: 90 };
+
+/**
+ * Champ numerique d'une serie. Le texte tape vit dans un brouillon local : le
+ * champ relisait le nombre enregistre a chaque frappe, donc « 62, » redevenait
+ * « 62 » avant qu'on ait pu taper la decimale. Une saisie incomplete ne change
+ * rien au programme ; en quittant le champ, on revoit la derniere valeur valide.
+ */
+function SetNumberField({
+  label,
+  value,
+  parse,
+  onCommit,
+  keyboardType,
+}: {
+  label: string;
+  value: number;
+  parse: (text: string) => number | null;
+  onCommit: (value: number) => void;
+  keyboardType: 'number-pad' | 'decimal-pad';
+}) {
+  const c = useColors();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <View style={styles.setField}>
+      <Text style={styles.setFieldLabel}>{label}</Text>
+      <TextInput
+        value={draft ?? String(value)}
+        onChangeText={(text) => {
+          setDraft(text);
+          const parsed = parse(text);
+          if (parsed !== null) onCommit(parsed);
+        }}
+        onBlur={() => setDraft(null)}
+        accessibilityLabel={label}
+        keyboardType={keyboardType}
+        selectTextOnFocus
+        style={styles.setInput}
+      />
+    </View>
+  );
+}
 
 function SetRow({
   set,
@@ -58,34 +101,32 @@ function SetRow({
   return (
     <View style={styles.setRow}>
       <Text style={styles.setIndex}>S{index + 1}</Text>
-      <View style={styles.setField}>
-        <Text style={styles.setFieldLabel}>Reps</Text>
-        <TextInput
-          value={String(set.reps)}
-          onChangeText={(v) => onChange({ reps: parseInt(v) || 0 })}
-          keyboardType="numeric"
-          style={styles.setInput}
-        />
-      </View>
-      <View style={styles.setField}>
-        <Text style={styles.setFieldLabel}>{t('progress.weightPlaceholder')}</Text>
-        <TextInput
-          value={String(set.weight)}
-          onChangeText={(v) => onChange({ weight: parseFloat(v) || 0 })}
-          keyboardType="decimal-pad"
-          style={styles.setInput}
-        />
-      </View>
-      <View style={styles.setField}>
-        <Text style={styles.setFieldLabel}>{t('program.restLabel')}</Text>
-        <TextInput
-          value={String(set.restSeconds)}
-          onChangeText={(v) => onChange({ restSeconds: parseInt(v) || 0 })}
-          keyboardType="numeric"
-          style={styles.setInput}
-        />
-      </View>
-      <TouchableOpacity onPress={onDelete} hitSlop={8}>
+      <SetNumberField
+        label={t('session.reps')}
+        value={set.reps}
+        parse={parseIntegerInput}
+        onCommit={(reps) => onChange({ reps })}
+        keyboardType="number-pad"
+      />
+      <SetNumberField
+        label={t('progress.weightPlaceholder')}
+        value={set.weight}
+        parse={parseDecimalInput}
+        onCommit={(weight) => onChange({ weight })}
+        keyboardType="decimal-pad"
+      />
+      <SetNumberField
+        label={t('program.restLabel')}
+        value={set.restSeconds}
+        parse={parseIntegerInput}
+        onCommit={(restSeconds) => onChange({ restSeconds })}
+        keyboardType="number-pad"
+      />
+      <TouchableOpacity
+        onPress={onDelete}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('program.deleteSetA11y', { index: index + 1 })}>
         <Ionicons name="close-circle" size={20} color={c.danger} />
       </TouchableOpacity>
     </View>
@@ -112,7 +153,7 @@ function ExerciseCard({
   equipmentProfileId: EquipmentProfileId;
 }) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const getCatalogExercise = useExerciseCatalogStore((s) => s.getById);
   const catalogExercise = getCatalogExercise(exercise.exerciseId);
@@ -132,7 +173,7 @@ function ExerciseCard({
     equipmentProfileId === 'full-gym' ||
     isExerciseCompatibleWithProfile(catalogExercise, equipmentProfileId);
   const exerciseName = catalogExercise
-    ? getExerciseDisplayName(catalogExercise)
+    ? getExerciseDisplayName(catalogExercise, language)
     : exercise.exerciseName;
 
   const updateSet = (setIndex: number, patch: Partial<ProgramSet>) => {
@@ -170,7 +211,7 @@ function ExerciseCard({
             </Text>
             <Text style={styles.exercisePickerMeta} numberOfLines={1}>
               {catalogExercise
-                ? `${translateMuscle(catalogExercise.target)} · ${translateEquipment(catalogExercise.equipment)}`
+                ? `${translateMuscle(catalogExercise.target, language)} · ${translateEquipment(catalogExercise.equipment, language)}`
                 : t('program.tapToChoose')}
             </Text>
           </View>
@@ -204,7 +245,7 @@ function ExerciseCard({
             return (
               <View key={alternativeId} style={styles.alternativeChip}>
                 <Text style={styles.alternativeChipText} numberOfLines={1}>
-                  {alternative ? getExerciseDisplayName(alternative) : t('program.unknownExercise')}
+                  {alternative ? getExerciseDisplayName(alternative, language) : t('program.unknownExercise')}
                 </Text>
                 <TouchableOpacity onPress={() => removeAlternative(alternativeId)} hitSlop={8}>
                   <Ionicons name="close" size={14} color={c.primary} />
@@ -229,7 +270,7 @@ function ExerciseCard({
               <View key={suggestedId} style={styles.suggestionRow}>
                 <ExerciseThumbnail id={suggestedId} size={34} />
                 <Text style={styles.suggestionName} numberOfLines={1}>
-                  {getExerciseDisplayName(suggestion)}
+                  {getExerciseDisplayName(suggestion, language)}
                 </Text>
                 <TouchableOpacity
                   style={styles.linkButton}
@@ -262,7 +303,7 @@ function ExerciseCard({
 }
 
 export default function DayEditScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
@@ -337,7 +378,7 @@ export default function DayEditScreen() {
       const currentAlternatives = targetExercise?.alternativeExerciseIds ?? [];
       updateExerciseInDay(id, dayId, editingExerciseId, {
         exerciseId: catalogExercise.id,
-        exerciseName: getExerciseDisplayName(catalogExercise),
+        exerciseName: getExerciseDisplayName(catalogExercise, language),
         ...(currentAlternatives.length > 0
           ? { alternativeExerciseIds: currentAlternatives.filter((alternativeId) => alternativeId !== catalogExercise.id) }
           : {}),
@@ -345,7 +386,7 @@ export default function DayEditScreen() {
     } else {
       addExerciseToDay(id, dayId, {
         exerciseId: catalogExercise.id,
-        exerciseName: getExerciseDisplayName(catalogExercise),
+        exerciseName: getExerciseDisplayName(catalogExercise, language),
         sets: [{ ...DEFAULT_SET }],
       });
     }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -10,7 +10,8 @@ import {
 } from '../../constants/exerciseI18n';
 import { isExerciseCompatibleWithProfile } from '../../constants/equipmentProfiles';
 import { useTranslation } from '../../i18n/useTranslation';
-import { useExerciseCatalogStore } from '../../store/exerciseCatalogStore';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+import { mergeExerciseSearch, useExerciseCatalogStore } from '../../store/exerciseCatalogStore';
 import { useColors } from '../../theme/useColors';
 import { fonts } from '../../theme/fonts';
 
@@ -20,6 +21,7 @@ import type { CatalogExercise } from '../../types';
 import type { EquipmentProfileId } from '../../types/equipment';
 import { TextInput } from '../ui/TextInput';
 import { EmptyState } from '../ui/EmptyState';
+import { SearchStatus } from '../ui/SearchStatus';
 
 interface ExerciseCatalogListProps {
   onSelect: (exercise: CatalogExercise) => void;
@@ -96,15 +98,10 @@ export function ExerciseCatalogList({
   const [bodyPart, setBodyPart] = useState('');
   const installedPackIds = useExerciseCatalogStore((state) => state.installedPackIds);
 
-  // Déclenche la recherche réseau à chaque changement de requête
-  useEffect(() => {
-    searchAsync(query);
-  }, [query, searchAsync]);
+  useDebouncedSearch(query, searchAsync);
 
   const exercises = useMemo(() => {
-    // Sans query : tout le catalogue local (navigable hors ligne),
-    // avec query : résultats du serveur
-    const source = query ? searchResults : allExercises;
+    const source = mergeExerciseSearch(query, allExercises, searchResults);
     const filtered = bodyPart
       ? source.filter((exercise) => exercise.bodyPart === bodyPart)
       : source;
@@ -128,42 +125,6 @@ export function ExerciseCatalogList({
           autoCapitalize="none"
           style={styles.searchInput}
         />
-      </View>
-    );
-  }
-
-  // État de chargement
-  if (searchLoading) {
-    return (
-      <View style={styles.wrapper}>
-        {renderHeader()}
-        {renderDownloadBanner()}
-        <View style={styles.empty}>
-          <EmptyState
-            icon="hourglass-outline"
-            title={t('exercise.loading')}
-          />
-        </View>
-      </View>
-    );
-  }
-
-  // Indisponible ou non configuré
-  if (searchError !== 'none' && query) {
-    return (
-      <View style={styles.wrapper}>
-        {renderHeader()}
-        {renderDownloadBanner()}
-        {renderFilterRow()}
-        <View style={styles.empty}>
-          <EmptyState
-            icon="cloud-offline-outline"
-            title={t('exercise.unavailable')}
-            subtitle={t('exercise.unavailableHelp')}
-            actionLabel={t('exercise.retry')}
-            onAction={() => searchAsync(query)}
-          />
-        </View>
       </View>
     );
   }
@@ -220,6 +181,14 @@ export function ExerciseCatalogList({
   return (
     <View style={styles.wrapper}>
       {renderHeader()}
+
+      {query.trim().length > 0 ? (
+        <SearchStatus
+          loading={searchLoading}
+          offline={searchError !== 'none'}
+          onRetry={() => void searchAsync(query)}
+        />
+      ) : null}
 
       <FlatList
         data={exercises}

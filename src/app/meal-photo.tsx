@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { canUseMealPhoto } from '../lib/mealPhotoCapability';
 import { useMealPhotoQuota } from '../hooks/useMealPhotoQuota';
+import { useTodayKey } from '../hooks/useTodayKey';
 import { Paywall } from '../components/subscription/Paywall';
 import { mealPhotoT as mt } from '../i18n/mealPhotoFallback';
 import { useColors } from '../theme/useColors';
@@ -27,10 +28,6 @@ function loadMealPhotoReview(): MealPhotoReviewComponent | null {
   }
 }
 
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function getDefaultMealType(): MealType {
   const hour = new Date().getHours();
   if (hour < 11) return 'breakfast';
@@ -49,6 +46,7 @@ export default function MealPhotoScreen() {
   const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
+  const today = useTodayKey();
   const [mealPhotoReview, setMealPhotoReview] = useState<MealPhotoReviewComponent | null>(null);
   const [blocked, setBlocked] = useState(false);
   // Quota atteint signale par l'analyse elle-meme, au moment d'en lancer une
@@ -155,7 +153,7 @@ export default function MealPhotoScreen() {
     <View style={styles.host}>
       <Review
         mealType={getDefaultMealType()}
-        date={todayKey()}
+        date={today}
         onClose={goBack}
         onAdded={goDiary}
         // Garde de l'analyse (quota atteint avant une nouvelle analyse, ou

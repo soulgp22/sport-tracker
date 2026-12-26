@@ -92,6 +92,17 @@ describe('performanceEngine', () => {
     expect(estimateCommunityPercentile(population, 180)).toBe(10);
   });
 
+  it('compte une seance du lundi 0 h 30 dans la semaine qui commence', () => {
+    const session: Session = {
+      id: 's',
+      date: new Date(2026, 7, 17, 0, 30).toISOString(),
+      durationSeconds: 60,
+      exercises: [],
+    };
+    const metrics = calculateConsistencyMetrics([session], 3, 12, new Date(2026, 7, 17, 20, 0));
+    expect(metrics.thisWeek).toBe(1);
+  });
+
   it('calculates current goals and consecutive training weeks', () => {
     const sessions = [
       session('2026-07-15T10:00:00.000Z', 80, 5),

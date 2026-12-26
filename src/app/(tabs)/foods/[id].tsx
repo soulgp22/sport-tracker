@@ -14,7 +14,7 @@ import type { ThemeColors } from '../../../theme/palettes';
 import { fonts } from '../../../theme/fonts';
 import { cardShadow, radius, spacing } from '../../../theme/tokens';
 
-import { useFoodStore } from '../../../store/foodStore';
+import { findFoodById, useFoodStore } from '../../../store/foodStore';
 
 export default function FoodDetailScreen() {
   const c = useColors();
@@ -22,11 +22,15 @@ export default function FoodDetailScreen() {
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const getFoodById = useFoodStore((s) => s.getFoodById);
   const deleteCustomFood = useFoodStore((s) => s.deleteCustomFood);
   const customFoods = useFoodStore((s) => s.customFoods);
 
-  const food = useMemo(() => getFoodById(id), [customFoods, getFoodById, id]);
+  const networkFoods = useFoodStore((s) => s.networkFoodResults);
+
+  const food = useMemo(
+    () => findFoodById(id, customFoods, networkFoods),
+    [customFoods, networkFoods, id]
+  );
 
   const handleDelete = () => {
     if (!food?.isCustom) return;

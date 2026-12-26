@@ -1,12 +1,11 @@
-import { useMemo } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useProgramStore } from '../../../store/programStore';
-import { useActiveSessionStore } from '../../../store/activeSessionStore';
+import { hasStartableExercise, useActiveSessionStore } from '../../../store/activeSessionStore';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ScreenHeader } from '../../../components/ui/ScreenHeader';
@@ -15,7 +14,6 @@ import { fonts } from '../../../theme/fonts';
 import type { ThemeColors } from '../../../theme/palettes';
 import { cardShadow, radius, spacing } from '../../../theme/tokens';
 import { useTranslation } from '../../../i18n/useTranslation';
-import type { Program, ProgramDay } from '../../../types';
 
 export default function SessionScreen() {
   const c = useColors();
@@ -26,8 +24,13 @@ export default function SessionScreen() {
   const startSession = useActiveSessionStore((s) => s.startSession);
   const active = useActiveSessionStore((s) => s.active);
 
-  const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
-  const [selectedDay, setSelectedDay] = useState<ProgramDay | null>(null);
+  // Des identifiants, pas des copies : l'onglet reste monté pendant qu'on modifie
+  // le programme ailleurs, et la séance démarrait avec l'ancienne version.
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
+  const selectedProgram = programs.find((program) => program.id === selectedProgramId) ?? null;
+  const selectedDay = selectedProgram?.days.find((day) => day.id === selectedDayId) ?? null;
+  const canStart = selectedDay !== null && hasStartableExercise(selectedDay);
 
   // If there is already an active session, show resume button
   if (active) {
@@ -47,8 +50,7 @@ export default function SessionScreen() {
 
   const handleStart = () => {
     if (!selectedProgram || !selectedDay) return;
-    startSession(selectedProgram, selectedDay);
-    router.push('/(tabs)/session/active');
+    if (startSession(selectedProgram, selectedDay)) router.push('/(tabs)/session/active');
   };
 
   return (
@@ -94,8 +96,8 @@ export default function SessionScreen() {
               <TouchableOpacity
                 style={[styles.programRow, selectedProgram?.id === program.id && styles.selected]}
                 onPress={() => {
-                  setSelectedProgram(program);
-                  setSelectedDay(null);
+                  setSelectedProgramId(program.id);
+                  setSelectedDayId(null);
                 }}
                 activeOpacity={0.75}>
                 <Text style={styles.programName}>{program.name}</Text>
@@ -111,7 +113,7 @@ export default function SessionScreen() {
                   <TouchableOpacity
                     key={day.id}
                     style={[styles.dayRow, selectedDay?.id === day.id && styles.daySelected]}
-                    onPress={() => setSelectedDay(day)}
+                    onPress={() => setSelectedDayId(day.id)}
                     activeOpacity={0.75}>
                     <Ionicons
                       name={selectedDay?.id === day.id ? 'radio-button-on' : 'radio-button-off'}
@@ -130,7 +132,12 @@ export default function SessionScreen() {
 
       {selectedDay && (
         <View style={styles.footer}>
-          <Button title={t('session.startDay', { day: selectedDay.name })} onPress={handleStart} />
+          {canStart ? null : <Text style={styles.dayMeta}>{t('session.emptyDayHint')}</Text>}
+          <Button
+            title={t('session.startDay', { day: selectedDay.name })}
+            onPress={handleStart}
+            disabled={!canStart}
+          />
         </View>
       )}
     </SafeAreaView>
@@ -170,7 +177,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   // Sans fontFamily, Android retombe sur la police système (Roboto,
   // SamsungOne…) : le nombre d'exercices s'affichait dans une autre police.
   dayMeta: { fontSize: 13, fontFamily: fonts.sans, color: c.textMuted },
-  footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  footer: { gap: spacing.xs, padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
   actionsRow: {
     flexDirection: 'row',
     marginHorizontal: spacing.md,

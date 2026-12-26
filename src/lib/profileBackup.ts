@@ -20,6 +20,7 @@ import {
   STEPS_GOAL_LIMITS,
   clampGoal,
 } from './dailyGoals';
+import { translateNow } from '../i18n/translateNow';
 import { assertImportTextSize } from './importLimits';
 import type { PerformanceProfile, UnlockedBadge } from '../types/performance';
 
@@ -60,42 +61,97 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function validateNamedItems(items: unknown[], label: string): string | null {
+function invalidItem(labelKey: string, index: number): string {
+  return translateNow('backup.invalidItem', { label: translateNow(labelKey), index: index + 1 });
+}
+
+function validateNamedItems(items: unknown[], labelKey: string): string | null {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!isRecord(item) || !isNonEmptyString(item.id) || !isNonEmptyString(item.name)) {
-      return `${label} #${i + 1} invalide.`;
+      return invalidItem(labelKey, i);
     }
   }
 
   return null;
 }
 
-function validateDatedItems(items: unknown[], label: string): string | null {
+function validateDatedItems(items: unknown[], labelKey: string): string | null {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!isRecord(item) || !isNonEmptyString(item.id) || !isNonEmptyString(item.date)) {
-      return `${label} #${i + 1} invalide.`;
+      return invalidItem(labelKey, i);
     }
   }
 
   return null;
 }
 
+function isValidSessionExercise(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.exerciseId) &&
+    Array.isArray(value.sets) &&
+    value.sets.every(
+      (set) =>
+        isRecord(set) &&
+        isNumber(set.actualReps) &&
+        isNumber(set.actualWeight) &&
+        typeof set.completed === 'boolean'
+    )
+  );
+}
+
+function isValidProgramExercise(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.exerciseId) &&
+    Array.isArray(value.sets) &&
+    value.sets.every(
+      (set) =>
+        isRecord(set) && isNumber(set.reps) && isNumber(set.weight) && isNumber(set.restSeconds)
+    )
+  );
+}
+
+function isValidProgramDay(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.id) &&
+    typeof value.name === 'string' &&
+    Array.isArray(value.exercises) &&
+    value.exercises.every(isValidProgramExercise)
+  );
+}
+
+/*
+ * Le contenu est verifie EN PROFONDEUR : la restauration remplace tout, et une
+ * seance sans series ou un programme sans jours faisait planter les ecrans a
+ * chaque ouverture, donnees d'origine deja ecrasees. Une journee vide reste
+ * valide, et les champs facultatifs ne sont pas exiges.
+ */
 function validateSessions(items: unknown[]): string | null {
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (
+  const index = items.findIndex(
+    (item) =>
       !isRecord(item) ||
       !isNonEmptyString(item.id) ||
       !isNonEmptyString(item.date) ||
-      !Array.isArray(item.exercises)
-    ) {
-      return `Séance #${i + 1} invalide.`;
-    }
-  }
+      !Array.isArray(item.exercises) ||
+      !item.exercises.every(isValidSessionExercise)
+  );
+  return index < 0 ? null : invalidItem('backup.item.session', index);
+}
 
-  return null;
+function validatePrograms(items: unknown[]): string | null {
+  const index = items.findIndex(
+    (item) =>
+      !isRecord(item) ||
+      !isNonEmptyString(item.id) ||
+      !isNonEmptyString(item.name) ||
+      !Array.isArray(item.days) ||
+      !item.days.every(isValidProgramDay)
+  );
+  return index < 0 ? null : invalidItem('backup.item.program', index);
 }
 
 function validateNutritionGoals(value: unknown): value is NutritionGoals {
@@ -112,7 +168,7 @@ function validateNutritionGoals(value: unknown): value is NutritionGoals {
 
 function readArray(data: Record<string, unknown>, key: keyof ProfileBackupData): unknown[] | string {
   const value = data[key];
-  return Array.isArray(value) ? value : `Données manquantes ou invalides : ${key}.`;
+  return Array.isArray(value) ? value : translateNow('backup.missingData', { key });
 }
 
 export function buildProfileBackup(): string {
@@ -159,19 +215,19 @@ export function parseProfileBackup(text: string): ProfileBackup | string {
     assertImportTextSize(text);
     parsed = JSON.parse(text);
   } catch {
-    return "Le fichier profil n'est pas un JSON valide.";
+    return translateNow('backup.invalidJson');
   }
 
   if (!isRecord(parsed)) {
-    return 'Format de sauvegarde profil invalide.';
+    return translateNow('backup.invalidFormat');
   }
 
   if (parsed.version !== PROFILE_BACKUP_VERSION) {
-    return `Version de sauvegarde non supportée : ${String(parsed.version)}.`;
+    return translateNow('backup.unsupportedVersion', { version: String(parsed.version) });
   }
 
   if (!isNonEmptyString(parsed.exportedAt) || !isRecord(parsed.data)) {
-    return 'Format de sauvegarde profil invalide.';
+    return translateNow('backup.invalidFormat');
   }
 
   const data = parsed.data;
@@ -190,18 +246,18 @@ export function parseProfileBackup(text: string): ProfileBackup | string {
   if (typeof bodyWeightEntries === 'string') return bodyWeightEntries;
 
   const validators = [
-    validateNamedItems(programs, 'Programme'),
-    validateNamedItems(exercises, 'Exercice'),
+    validatePrograms(programs),
+    validateNamedItems(exercises, 'backup.item.exercise'),
     validateSessions(sessions),
-    validateNamedItems(customFoods, 'Aliment personnalisé'),
-    validateDatedItems(foodDiaryEntries, 'Entrée alimentaire'),
-    validateDatedItems(bodyWeightEntries, 'Entrée de poids'),
+    validateNamedItems(customFoods, 'backup.item.food'),
+    validateDatedItems(foodDiaryEntries, 'backup.item.meal'),
+    validateDatedItems(bodyWeightEntries, 'backup.item.weight'),
   ];
   const itemError = validators.find((value): value is string => typeof value === 'string');
   if (itemError) return itemError;
 
   if (!validateNutritionGoals(data.nutritionGoals)) {
-    return 'Objectifs nutrition invalides.';
+    return translateNow('backup.invalidGoals');
   }
 
   const currentPerformance = usePerformanceStore.getState();

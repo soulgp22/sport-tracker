@@ -1,4 +1,10 @@
-import { getRemainingRestSeconds, useActiveSessionStore } from '../activeSessionStore';
+import {
+  getRemainingRestSeconds,
+  getRestAfterSet,
+  useActiveSessionStore,
+} from '../activeSessionStore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { useSessionStore } from '../sessionStore';
 import { useExerciseCatalogStore } from '../exerciseCatalogStore';
 import type { Program, ProgramDay, Session } from '../../types';
@@ -146,8 +152,95 @@ describe('startSession', () => {
   });
 });
 
+describe('journee sans serie', () => {
+  it('refuse de demarrer une journee vide, qui ouvrait un ecran sans issue', () => {
+    const store = useActiveSessionStore.getState();
+    expect(store.startSession(makeProgram(), { ...makeDay(), exercises: [] })).toBe(false);
+    const noSets = makeDay().exercises.map((exercise) => ({ ...exercise, sets: [] }));
+    expect(store.startSession(makeProgram(), { ...makeDay(), exercises: noSets })).toBe(false);
+    expect(useActiveSessionStore.getState().active).toBeNull();
+  });
+
+  it('passe les exercices sans serie d’une journee par ailleurs valide', () => {
+    const [empty, kept] = makeDay().exercises;
+    const day = { ...makeDay(), exercises: [{ ...empty, sets: [] }, kept] };
+    expect(useActiveSessionStore.getState().startSession(makeProgram(), day)).toBe(true);
+    const ids = useActiveSessionStore.getState().active!.exercises.map((exercise) => exercise.exerciseId);
+    expect(ids).toEqual(['ex2']);
+  });
+});
+
+describe('repos et pointeur apres une serie', () => {
+  const start = () => {
+    useActiveSessionStore.getState().startSession(makeProgram(), makeDay());
+    return useActiveSessionStore.getState().active!;
+  };
+
+  it('suit le repos du programme, y compris 0 s', () => {
+    const active = start();
+    expect(getRestAfterSet(active, 0, 1)).toBe(120);
+    active.exercises[0].sets[0].targetRestSeconds = 0;
+    expect(getRestAfterSet(active, 0, 0)).toBe(0);
+  });
+
+  it('ne relance pas de repos pour une correction ni apres la derniere serie', () => {
+    start();
+    const { logSet } = useActiveSessionStore.getState();
+    logSet(0, 0, 10, 60);
+    expect(getRestAfterSet(useActiveSessionStore.getState().active!, 0, 0)).toBe(0);
+    logSet(0, 1, 8, 70);
+    expect(getRestAfterSet(useActiveSessionStore.getState().active!, 1, 0)).toBe(0);
+  });
+
+  it('revient a la serie sautee au lieu de rester sur une serie faite', () => {
+    start();
+    const { logSet } = useActiveSessionStore.getState();
+    logSet(0, 1, 8, 70);
+    let active = useActiveSessionStore.getState().active!;
+    expect([active.currentExerciseIndex, active.currentSetIndex]).toEqual([0, 0]);
+    logSet(1, 0, 8, 40);
+    active = useActiveSessionStore.getState().active!;
+    expect([active.currentExerciseIndex, active.currentSetIndex]).toEqual([0, 0]);
+  });
+
+  it('garde l’heure d’une serie corrigee', () => {
+    start();
+    const { logSet } = useActiveSessionStore.getState();
+    logSet(0, 0, 10, 60);
+    const first = useActiveSessionStore.getState().active!.exercises[0].sets[0].completedAt;
+    jest.useFakeTimers({ now: Date.now() + 60_000 });
+    logSet(0, 0, 11, 60);
+    jest.useRealTimers();
+    const set = useActiveSessionStore.getState().active!.exercises[0].sets[0];
+    expect([set.actualReps, set.completedAt]).toEqual([11, first]);
+  });
+});
+
+describe('seance interrompue par Android', () => {
+  const merge = (persisted: unknown) => {
+    const { merge: mergePersisted } = useActiveSessionStore.persist.getOptions();
+    return mergePersisted!(persisted, useActiveSessionStore.getInitialState()).active;
+  };
+
+  it('retrouve la seance en cours apres un redemarrage', async () => {
+    useActiveSessionStore.getState().startSession(makeProgram(), makeDay());
+    useActiveSessionStore.getState().logSet(0, 0, 10, 60);
+    const saved = useActiveSessionStore.getState().active;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const stored = await AsyncStorage.getItem('active-session-store-v1');
+
+    expect(merge(JSON.parse(stored!).state)).toEqual(saved);
+  });
+
+  it('ignore une sauvegarde abimee sans lever', () => {
+    expect(merge(undefined)).toBeNull();
+    expect(merge({ active: { id: 's1' } })).toBeNull();
+    expect(merge({ active: { id: 's1', startedAt: 'x', currentExerciseIndex: 0, currentSetIndex: 0, exercises: [null] } })).toBeNull();
+  });
+});
+
 describe('swapExercise', () => {
-  it('swaps exercise id and name, keeps alternatives, preserves completed sets, and uses history for pending sets', () => {
+  it('laisse les series faites sur l’ancien exercice et reporte les autres sur le nouveau', () => {
     useSessionStore.setState({
       sessions: [
         makeSession(
@@ -163,20 +256,37 @@ describe('swapExercise', () => {
     useActiveSessionStore.getState().logSet(0, 0, 12, 61);
     useActiveSessionStore.getState().swapExercise(0, SWAP_TO_WITH_HISTORY.id);
 
-    const exercise = useActiveSessionStore.getState().active!.exercises[0];
+    const active = useActiveSessionStore.getState().active!;
+    // Renommer les series faites attribuait au nouvel exercice une charge
+    // jamais portee dessus, donc un faux record.
+    const [done, exercise] = active.exercises;
+    expect(done.exerciseId).toBe(SWAP_FROM.id);
+    expect(done.sets.map((set) => [set.completed, set.actualReps, set.actualWeight])).toEqual([
+      [true, 12, 61],
+    ]);
+    expect(active.exercises).toHaveLength(2);
+    expect([active.currentExerciseIndex, active.currentSetIndex]).toEqual([1, 0]);
     expect(exercise.exerciseId).toBe(SWAP_TO_WITH_HISTORY.id);
     expect(exercise.exerciseName).toBe(SWAP_TO_WITH_HISTORY.nameFr ?? SWAP_TO_WITH_HISTORY.name);
     expect(exercise.alternativeExerciseIds).toEqual([
       SWAP_TO_WITH_HISTORY.id,
       SWAP_TO_WITHOUT_HISTORY.id,
     ]);
-    expect(exercise.sets[0].completed).toBe(true);
-    expect(exercise.sets[0].actualReps).toBe(12);
-    expect(exercise.sets[0].targetWeight).toBe(60);
-    expect(exercise.sets[0].actualWeight).toBe(61);
-    expect(exercise.sets[1].completed).toBe(false);
-    expect(exercise.sets[1].targetWeight).toBe(47.5);
-    expect(exercise.sets[1].actualWeight).toBe(47.5);
+    expect(exercise.sets).toHaveLength(1);
+    expect(exercise.sets[0].completed).toBe(false);
+    expect(exercise.sets[0].targetReps).toBe(8);
+    expect(exercise.sets[0].targetWeight).toBe(42.5);
+    expect(exercise.sets[0].actualWeight).toBe(42.5);
+  });
+
+  it('ne change rien quand toutes les series de l’exercice sont faites', () => {
+    const store = useActiveSessionStore.getState();
+    store.startSession(makeProgram(), makeSwapDay());
+    store.logSet(0, 0, 10, 60);
+    store.logSet(0, 1, 8, 70);
+    const before = useActiveSessionStore.getState().active!.exercises;
+    store.swapExercise(0, SWAP_TO_WITH_HISTORY.id);
+    expect(useActiveSessionStore.getState().active!.exercises).toEqual(before);
   });
 
   it('keeps current pending weights when the replacement exercise has no history', () => {

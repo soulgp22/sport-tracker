@@ -66,9 +66,9 @@ export function NutritionFacts({ nutrition }: NutritionFactsProps) {
       </View>
 
       <View style={styles.macroGrid}>
-        <MacroCell label="t('nutrition.facts.protein')" value={nutrition.protein} suffix=" g" />
-        <MacroCell label="t('nutrition.facts.carbs')" value={nutrition.carbs} suffix=" g" />
-        <MacroCell label="t('nutrition.facts.fat')" value={nutrition.fat} suffix=" g" />
+        <MacroCell label={t('nutrition.facts.protein')} value={nutrition.protein} suffix=" g" />
+        <MacroCell label={t('nutrition.facts.carbs')} value={nutrition.carbs} suffix=" g" />
+        <MacroCell label={t('nutrition.facts.fat')} value={nutrition.fat} suffix=" g" />
       </View>
 
       {details.length > 0 ? (

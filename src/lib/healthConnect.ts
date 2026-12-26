@@ -311,23 +311,37 @@ function todayTimeRange() {
   };
 }
 
-/** Calories brûlées aujourd'hui (actives + totales), en kcal. null si indisponible. */
+/**
+ * Calories brûlées aujourd'hui (actives + totales), en kcal. null si indisponible.
+ *
+ * Par AGREGAT, pour la meme raison que les pas (voir aggregateStepsToday) :
+ * additionner les enregistrements bruts comptait deux fois la depense vue par
+ * la montre ET par le telephone.
+ */
 export async function readCaloriesBurnedToday(): Promise<CaloriesBurnedToday | null> {
   return safeCall('readCaloriesBurnedToday', async (hc) => {
     await ensureInitialized(hc);
     const range = todayTimeRange();
-    const [activeResult, totalResult] = await Promise.all([
-      hc.readRecords('ActiveCaloriesBurned', range),
-      hc.readRecords('TotalCaloriesBurned', range),
+    // Deux lectures INDEPENDANTES, comme l'historique : le refus de l'une ne doit
+    // pas effacer l'autre.
+    const [activeResult, totalResult] = await Promise.allSettled([
+      hc.aggregateRecord({ recordType: 'ActiveCaloriesBurned', ...range }),
+      hc.aggregateRecord({ recordType: 'TotalCaloriesBurned', ...range }),
     ]);
-    const active = activeResult.records.reduce(
-      (sum, record) => sum + record.energy.inKilocalories,
-      0
-    );
-    const total = totalResult.records.reduce(
-      (sum, record) => sum + record.energy.inKilocalories,
-      0
-    );
+    if (activeResult.status === 'rejected' && totalResult.status === 'rejected') {
+      throw activeResult.reason;
+    }
+    const active =
+      activeResult.status === 'fulfilled'
+        ? activeResult.value.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0
+        : 0;
+    // `dataOrigins` vide : aucune app n'a ecrit de depense totale aujourd'hui.
+    // Une valeur presente viendrait alors du metabolisme estime par Health
+    // Connect, et passerait a tort pour une activite mesuree.
+    const total =
+      totalResult.status === 'fulfilled' && totalResult.value.dataOrigins?.length
+        ? totalResult.value.ENERGY_TOTAL?.inKilocalories ?? 0
+        : 0;
     return { active: Math.round(active), total: Math.round(total) };
   });
 }

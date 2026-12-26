@@ -17,6 +17,7 @@
  * Aucune regle de priorite supplementaire n'est necessaire a l'affichage.
  */
 import type { WeightEntry } from '../types';
+import { storedDayKey } from './dateKeys';
 
 /** Un releve de poids a fusionner, quelle que soit sa provenance. */
 export interface HealthWeightSample {
@@ -30,10 +31,6 @@ export type HealthWeightMergeDecision =
   | { action: 'replace'; id: string; date: string; weight: number }
   | { action: 'skip'; reason: 'sameDayIsFresher' | 'alreadyStored' };
 
-function dayKey(isoDate: string): string {
-  return isoDate.slice(0, 10);
-}
-
 /**
  * Decide quoi faire d'un releve Health Connect face aux pesees existantes.
  *
@@ -44,7 +41,7 @@ export function resolveHealthWeightMerge(
   entries: WeightEntry[],
   sample: HealthWeightSample
 ): HealthWeightMergeDecision {
-  const sameDay = entries.find((entry) => dayKey(entry.date) === dayKey(sample.time));
+  const sameDay = entries.find((entry) => storedDayKey(entry.date) === storedDayKey(sample.time));
 
   if (!sameDay) {
     return { action: 'add', date: sample.time, weight: sample.weightKg };

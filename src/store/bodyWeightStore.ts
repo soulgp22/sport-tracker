@@ -5,6 +5,7 @@ import {
   resolveHealthWeightMerge,
   type HealthWeightSample,
 } from '../lib/healthWeightMerge';
+import { storedDayKey } from '../lib/dateKeys';
 import { asyncStorageAdapter } from '../storage/storageAdapter';
 import type { WeightEntry } from '../types';
 
@@ -24,10 +25,6 @@ function createBodyWeightId() {
   return `body_weight_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function dateKey(date: string) {
-  return date.slice(0, 10);
-}
-
 function sortByDate(entries: WeightEntry[]) {
   return [...entries].sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -38,8 +35,8 @@ export const useBodyWeightStore = create<BodyWeightState>()(
       entries: [],
 
       addEntry: (weight, date = new Date().toISOString()) => {
-        const targetDate = dateKey(date);
-        const existing = get().entries.find((entry) => dateKey(entry.date) === targetDate);
+        const targetDate = storedDayKey(date);
+        const existing = get().entries.find((entry) => storedDayKey(entry.date) === targetDate);
         const weightEntry: WeightEntry = existing
           ? { ...existing, date, weight, source: 'manual' }
           : { id: createBodyWeightId(), date, weight, source: 'manual' };

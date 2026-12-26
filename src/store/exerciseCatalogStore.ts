@@ -3,10 +3,12 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import {
   getExerciseDisplayName,
+  getExerciseSearchAliases,
 } from '../constants/exerciseI18n';
 import { searchExercises } from '../lib/catalogApi';
 import type { CatalogSearchResult } from '../lib/catalogApi';
 import coreCatalogJson from '../data/exercises.catalog.json';
+import type { LanguageId } from '../i18n/translations';
 import { asyncStorageAdapter } from '../storage/storageAdapter';
 import type { CatalogExercise } from '../types';
 
@@ -86,6 +88,35 @@ function dimensions(exercises: CatalogExercise[]) {
   };
 }
 
+/**
+ * Recherche d'exercices : le catalogue local d'abord, complété par les résultats
+ * du serveur que le téléphone n'a pas.
+ *
+ * Avant, seule la réponse du serveur s'affichait : hors ligne, chercher
+ * « squat » ne donnait rien alors que les 873 exercices sont dans l'app.
+ * Chaque mot saisi doit apparaître dans un des noms ou alias.
+ */
+export function mergeExerciseSearch(
+  query: string,
+  local: CatalogExercise[],
+  serverResults: CatalogExercise[]
+): CatalogExercise[] {
+  const words = normalize(query).split(' ').filter(Boolean);
+  if (words.length === 0) return local;
+
+  const matches = local.filter((exercise) => {
+    const text = normalize(
+      [exercise.name, exercise.nameFr ?? '', ...getExerciseSearchAliases(exercise.id)].join(' ')
+    );
+    return words.every((word) => text.includes(word));
+  });
+  const found = new Set(matches.map((exercise) => exercise.id));
+  return [...matches, ...serverResults.filter((exercise) => !found.has(exercise.id))];
+}
+
+/** Numéro de la dernière recherche lancée : seule sa réponse compte. */
+let latestSearch = 0;
+
 function resultToSearchError(r: CatalogSearchResult<CatalogExercise>): SearchError {
   if (r.kind === 'unavailable') return 'unavailable';
   if (r.kind === 'server-not-configured') return 'server-not-configured';
@@ -106,15 +137,19 @@ export const useExerciseCatalogStore = create<ExerciseCatalogState>()(
       getById: (id) => byId.get(id),
       findByName: (name) => byName.get(normalize(name)),
       searchAsync: async (query) => {
+        latestSearch += 1;
+        const search = latestSearch;
         set({ searchLoading: true, searchError: 'none' });
         try {
           const result = await searchExercises(query, 200, 0);
+          if (search !== latestSearch) return;
           set({
             searchLoading: false,
             searchError: resultToSearchError(result),
             searchResults: result.kind === 'found' ? result.items : [],
           });
         } catch {
+          if (search !== latestSearch) return;
           set({ searchLoading: false, searchError: 'unavailable', searchResults: [] });
         }
       },
@@ -189,7 +224,8 @@ export const useExerciseCatalogStore = create<ExerciseCatalogState>()(
 
 export function getCatalogExercise(id: string) { return byId.get(id); }
 export function findCatalogExerciseByName(name: string) { return byName.get(normalize(name)); }
-export function getCatalogExerciseName(id: string, fallback = 'Exercice') {
+/** Dans un composant, passer `language` : sans lui, le nom reste dans l'ancienne langue. */
+export function getCatalogExerciseName(id: string, fallback = 'Exercice', language?: LanguageId) {
   const exercise = byId.get(id);
-  return exercise ? getExerciseDisplayName(exercise) : fallback;
+  return exercise ? getExerciseDisplayName(exercise, language) : fallback;
 }

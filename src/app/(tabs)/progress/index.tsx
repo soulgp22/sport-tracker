@@ -38,18 +38,17 @@ import {
   createBadgeMetrics,
   evaluateBadgeUnlocks,
 } from '../../../lib/performanceEngine';
+import { startOfLocalDay, storedDayKey } from '../../../lib/dateKeys';
+import { parseDecimalInput } from '../../../lib/parseNumberInput';
+import { useTodayKey } from '../../../hooks/useTodayKey';
 
 type StatsView = 'exercises' | 'bodyWeight' | 'performance' | 'sessions' | 'energy' | 'steps';
 
 const VIEWS: StatsView[] = ['exercises', 'bodyWeight', 'performance', 'sessions', 'energy', 'steps'];
 
-function parseNumberInput(value: string) {
-  return Number(value.trim().replace(',', '.'));
-}
-
-function toShortDateLabel(isoDate: string) {
-  const [year, month, day] = isoDate.slice(0, 10).split('-');
-  if (!year || !month || !day) return isoDate.slice(0, 10);
+function toShortDateLabel(dayKey: string) {
+  const [year, month, day] = dayKey.split('-');
+  if (!year || !month || !day) return dayKey;
   return `${day}/${month}`;
 }
 
@@ -59,6 +58,7 @@ export default function ProgressScreen() {
   const router = useRouter();
   const styles = useMemo(() => makeStyles(c), [c]);
   const exercises = useExercisesWithHistory();
+  const today = useTodayKey();
   const params = useLocalSearchParams<{ tab?: string }>();
   // La vue est DÉRIVÉE du paramètre d'URL (source unique de vérité) : un
   // lien profond ou un appui sur un onglet (via router.setParams) change
@@ -96,8 +96,8 @@ export default function ProgressScreen() {
     (analysis) => analysis.exerciseId === effectiveSelectedId
   );
   const consistency = useMemo(
-    () => calculateConsistencyMetrics(sessions, weeklyGoal, monthlyGoal),
-    [monthlyGoal, sessions, weeklyGoal]
+    () => calculateConsistencyMetrics(sessions, weeklyGoal, monthlyGoal, startOfLocalDay(today)),
+    [monthlyGoal, sessions, today, weeklyGoal]
   );
   const badgeMetrics = useMemo(
     () => createBadgeMetrics(consistency, performanceAnalyses),
@@ -126,18 +126,18 @@ export default function ProgressScreen() {
   );
   const latestWeight = maxWeightPoints.at(-1)?.value ?? 0;
 
-  const parsedWeight = parseNumberInput(weightInput);
-  const canSaveWeight = weightInput.trim().length > 0 && Number.isFinite(parsedWeight) && parsedWeight >= 0;
+  // 0 kg n'est pas une pesée : il fausserait la courbe et le bilan énergétique.
+  const parsedWeight = parseDecimalInput(weightInput);
+  const canSaveWeight = parsedWeight !== null && parsedWeight > 0;
 
   const bodyWeightPoints = useMemo<DataPoint[]>(
     () =>
       [...bodyWeightEntries]
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((entry) => ({
-          date: entry.date.slice(0, 10),
-          label: toShortDateLabel(entry.date),
-          value: entry.weight,
-        })),
+        .map((entry) => {
+          const day = storedDayKey(entry.date);
+          return { date: day, label: toShortDateLabel(day), value: entry.weight };
+        }),
     [bodyWeightEntries]
   );
 
@@ -151,7 +151,7 @@ export default function ProgressScreen() {
   );
 
   const handleSaveWeight = () => {
-    if (!canSaveWeight) return;
+    if (parsedWeight === null || !canSaveWeight) return;
     addBodyWeightEntry(parsedWeight);
     setWeightInput('');
   };

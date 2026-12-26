@@ -47,6 +47,7 @@ import {
 import { currentQuotaIdentity } from '../../lib/mealQuotaClient';
 import { logMealPhotoTraining, type ModelItem } from '../../lib/mealPhotoTrainingLog';
 import { calculateNutritionForQuantity } from '../../lib/nutritionCalc';
+import { withTimeout } from '../../lib/withTimeout';
 import { useFoodDiaryStore } from '../../store/foodDiaryStore';
 import { useMealPhotoQuotaStore } from '../../store/mealPhotoQuotaStore';
 import { useMealPhotoQuota } from '../../hooks/useMealPhotoQuota';
@@ -493,16 +494,19 @@ export function MealPhotoReview({
       );
     try {
       const request = buildFoodInfoRequest(queryName);
-      const response = await fetch(request.url, {
-        method: 'POST',
-        headers: request.headers,
-        body: request.body,
+      const json = await withTimeout(MEAL_SERVER_TIMEOUTS.FOOD_INFO_TIMEOUT_MS, async (signal) => {
+        const response = await fetch(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: request.body,
+          signal,
+        });
+        if (!response.ok) return null;
+        return (await response.json()) as {
+          food?: { name_fr?: string; calories?: number; protein?: number; carbs?: number; fat?: number } | null;
+        };
       });
-      if (!response.ok) return markFailed();
-      const json = (await response.json()) as {
-        food?: { name_fr?: string; calories?: number; protein?: number; carbs?: number; fat?: number } | null;
-      };
-      const info = json.food;
+      const info = json?.food;
       if (!info || typeof info.calories !== 'number' || info.calories <= 0) return markFailed();
       const slug = (info.name_fr ?? queryName)
         .toLowerCase()

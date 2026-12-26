@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import {
@@ -10,6 +11,7 @@ import {
   readStepsToday,
 } from '../lib/healthConnect';
 import { useBodyWeightStore } from '../store/bodyWeightStore';
+import { useTodayKey } from './useTodayKey';
 
 export type HealthTodayData =
   | { status: 'unavailable' }
@@ -22,7 +24,8 @@ export type HealthTodayData =
 
 /**
  * Lit les données Health Connect du jour (calories brûlées + pas) et les
- * rafraîchit à chaque fois que l'écran qui le consomme retrouve le focus.
+ * rafraîchit à chaque fois que l'écran qui le consomme retrouve le focus, que
+ * l'app revient au premier plan, ou que le jour change.
  *
  * L'état exposé suit le cycle : indisponible → permission requise → données.
  *
@@ -70,6 +73,24 @@ export function useHealthToday() {
       loadHealthToday();
     }, [loadHealthToday])
   );
+
+  // Le focus d'un écran ne change pas quand l'app passe en arrière-plan : sans
+  // cet abonnement, rouvrir l'app affichait les pas de la dernière visite.
+  useEffect(() => {
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadHealthToday();
+    });
+    return () => appState.remove();
+  }, [loadHealthToday]);
+
+  // App restée ouverte à minuit : les pas affichés sont ceux de la veille.
+  const today = useTodayKey();
+  const loadedDay = useRef(today);
+  useEffect(() => {
+    if (loadedDay.current === today) return;
+    loadedDay.current = today;
+    void loadHealthToday();
+  }, [today, loadHealthToday]);
 
   return { healthData, loadHealthToday };
 }

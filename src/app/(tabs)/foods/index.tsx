@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,14 +7,16 @@ import { CategoryChips } from '../../../components/foods/CategoryChips';
 import { FoodRow } from '../../../components/foods/FoodRow';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { SearchStatus } from '../../../components/ui/SearchStatus';
 import { TextInput } from '../../../components/ui/TextInput';
 import { useColors } from '../../../theme/useColors';
 import type { ThemeColors } from '../../../theme/palettes';
 import { fonts } from '../../../theme/fonts';
 import { spacing } from '../../../theme/tokens';
 
-import { useFoodStore } from '../../../store/foodStore';
+import { listFoodCategories, mergeFoodSearch, useFoodStore } from '../../../store/foodStore';
 import type { Food } from '../../../types';
+import { useDebouncedSearch } from '../../../hooks/useDebouncedSearch';
 import { useTranslation } from '../../../i18n/useTranslation';
 
 interface FoodSection {
@@ -27,29 +29,25 @@ export default function FoodsScreen() {
   const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const searchFoods = useFoodStore((s) => s.searchFoods);
   const searchFoodsAsync = useFoodStore((s) => s.searchFoodsAsync);
   const searchLoading = useFoodStore((s) => s.searchLoading);
   const searchError = useFoodStore((s) => s.searchError);
-  const getCategories = useFoodStore((s) => s.getCategories);
   const customFoods = useFoodStore((s) => s.customFoods);
+  const networkFoods = useFoodStore((s) => s.networkFoodResults);
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
 
-  // Déclenche la recherche réseau à chaque changement de requête
-  useEffect(() => {
-    searchFoodsAsync(query);
-  }, [query, searchFoodsAsync]);
+  useDebouncedSearch(query, searchFoodsAsync);
 
-  const categories = useMemo(() => getCategories(), [customFoods, getCategories]);
+  const categories = useMemo(() => listFoodCategories(customFoods), [customFoods]);
 
   const filteredFoods = useMemo(() => {
-    const searched = searchFoods(query);
+    const searched = mergeFoodSearch(query, customFoods, networkFoods);
     if (!category) return searched;
 
     return searched.filter((food) => food.category === category);
-  }, [category, customFoods, query, searchFoods]);
+  }, [category, customFoods, networkFoods, query]);
 
   const sections = useMemo<FoodSection[]>(() => {
     const custom = filteredFoods.filter((food) => food.isCustom);
@@ -69,62 +67,6 @@ export default function FoodsScreen() {
 
   const hasResults = sections.length > 0;
 
-  // État de chargement
-  if (searchLoading) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
-        <View style={styles.wrapper}>
-          <View style={styles.searchBox}>
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('foods.searchPlaceholder')}
-              autoCapitalize="none"
-            />
-          </View>
-          <View style={styles.empty}>
-            <EmptyState
-              icon="hourglass-outline"
-              title={t('foods.loading')}
-            />
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  // Indisponible ou non configuré
-  if (searchError !== 'none' && query) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
-        <View style={styles.wrapper}>
-          <View style={styles.searchBox}>
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('foods.searchPlaceholder')}
-              autoCapitalize="none"
-            />
-          </View>
-          <CategoryChips
-            categories={categories}
-            selectedCategory={category}
-            onSelect={setCategory}
-          />
-          <View style={styles.empty}>
-            <EmptyState
-              icon="cloud-offline-outline"
-              title={t('foods.unavailable')}
-              subtitle={t('foods.unavailableHelp')}
-              actionLabel={t('foods.retry')}
-              onAction={() => searchFoodsAsync(query)}
-            />
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.wrapper}>
@@ -142,6 +84,14 @@ export default function FoodsScreen() {
           selectedCategory={category}
           onSelect={setCategory}
         />
+
+        {query.trim().length > 0 ? (
+          <SearchStatus
+            loading={searchLoading}
+            offline={searchError !== 'none'}
+            onRetry={() => void searchFoodsAsync(query)}
+          />
+        ) : null}
 
         <SectionList
           sections={sections}

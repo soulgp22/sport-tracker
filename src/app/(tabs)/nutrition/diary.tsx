@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useReducer } from 'react';
+import { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FoodEntryRow } from '../../../components/nutrition/FoodEntryRow';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { appAlert } from '../../../components/ui/AppDialog';
+import { useTodayKey } from '../../../hooks/useTodayKey';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useColors } from '../../../theme/useColors';
 import type { ThemeColors } from '../../../theme/palettes';
@@ -15,7 +16,7 @@ import { fonts } from '../../../theme/fonts';
 import { spacing } from '../../../theme/tokens';
 import { collectMealGroups, mealTypeLabel } from '../../../constants/meals';
 import { calculateDailyTotals, calculateNutritionForQuantity } from '../../../lib/nutritionCalc';
-import { useFoodDiaryStore } from '../../../store/foodDiaryStore';
+import { selectEntriesByDay, useFoodDiaryStore } from '../../../store/foodDiaryStore';
 import { useFoodStore } from '../../../store/foodStore';
 import type { FoodEntry, MealType } from '../../../types';
 
@@ -23,33 +24,18 @@ type Row =
   | { key: string; kind: 'header'; mealType: MealType }
   | { key: string; kind: 'entry'; entry: FoodEntry };
 
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export default function NutritionDiaryScreen() {
   const { t } = useTranslation();
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const [, forceTick] = useReducer((x: number) => x + 1, 0);
   const entriesState = useFoodDiaryStore((s) => s.entries);
-  const getEntriesByDate = useFoodDiaryStore((s) => s.getEntriesByDate);
   const deleteFoodEntry = useFoodDiaryStore((s) => s.deleteFoodEntry);
   const updateFoodEntry = useFoodDiaryStore((s) => s.updateFoodEntry);
   const getFoodById = useFoodStore((s) => s.getFoodById);
 
-  useFocusEffect(
-    useCallback(() => {
-      forceTick();
-    }, [])
-  );
-
-  const today = todayKey();
-  const entries = useMemo(
-    () => getEntriesByDate(today),
-    [entriesState, getEntriesByDate, today]
-  );
+  const today = useTodayKey();
+  const entries = useMemo(() => selectEntriesByDay(entriesState, today), [entriesState, today]);
   const entriesByMeal = useMemo(() => {
     const grouped = new Map<MealType, FoodEntry[]>();
 

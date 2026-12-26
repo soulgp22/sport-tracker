@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MacroBar } from '../../../components/nutrition/MacroBar';
@@ -24,6 +24,7 @@ import {
 } from '../../../lib/energyBalance';
 import { useHealthConnectFlow } from '../../../hooks/useHealthConnectFlow';
 import { useHealthToday } from '../../../hooks/useHealthToday';
+import { endOfLocalDay } from '../../../lib/dateKeys';
 import { getBodyweightForDate } from '../../../lib/performanceEngine';
 import { healthConnectT as hct } from '../../../i18n/healthConnectFallback';
 import {
@@ -32,15 +33,12 @@ import {
 } from '../../../constants/routes';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useBodyWeightStore } from '../../../store/bodyWeightStore';
-import { useFoodDiaryStore } from '../../../store/foodDiaryStore';
+import { selectEntriesByDay, useFoodDiaryStore } from '../../../store/foodDiaryStore';
 import { useNutritionGoalsStore } from '../../../store/nutritionGoalsStore';
 import { usePerformanceStore } from '../../../store/performanceStore';
 import type { MealType } from '../../../types';
 import { useTodaySessionKcal } from '../../../hooks/useEnergyHistory';
-
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
+import { useTodayKey } from '../../../hooks/useTodayKey';
 
 function formatMacro(value: number) {
   if (Number.isInteger(value)) return String(value);
@@ -56,10 +54,8 @@ export default function NutritionScreen() {
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const [, forceTick] = useReducer((x: number) => x + 1, 0);
   const goals = useNutritionGoalsStore((s) => s.goals);
   const entriesState = useFoodDiaryStore((s) => s.entries);
-  const getEntriesByDate = useFoodDiaryStore((s) => s.getEntriesByDate);
   const addFoodEntry = useFoodDiaryStore((s) => s.addFoodEntry);
   const sex = usePerformanceStore((s) => s.sex);
   const age = usePerformanceStore((s) => s.age);
@@ -69,19 +65,10 @@ export default function NutritionScreen() {
   const { healthData, loadHealthToday: loadHealthBurn } = useHealthToday();
   const [quickAddVisible, setQuickAddVisible] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      forceTick();
-    }, [forceTick])
-  );
-
   const { connect: handleConnectHealth, connecting } = useHealthConnectFlow(loadHealthBurn);
 
-  const today = todayKey();
-  const entries = useMemo(
-    () => getEntriesByDate(today),
-    [entriesState, getEntriesByDate, today]
-  );
+  const today = useTodayKey();
+  const entries = useMemo(() => selectEntriesByDay(entriesState, today), [entriesState, today]);
   const totals = useMemo(() => calculateDailyTotals(entries), [entries]);
   const remaining = useMemo(() => calculateRemainingGoals(totals, goals), [goals, totals]);
   const progress = useMemo(() => calculateGoalProgress(totals, goals), [goals, totals]);
@@ -105,7 +92,7 @@ export default function NutritionScreen() {
 
   const handleQuickAdd = (payload: { calories: number; mealType: MealType; label: string }) => {
     addFoodEntry({
-      date: todayKey(),
+      date: today,
       mealType: payload.mealType,
       foodId: 'quick-calories',
       foodName: payload.label || t('nutrition.quickAdd.defaultLabel'),
@@ -116,7 +103,7 @@ export default function NutritionScreen() {
     setQuickAddVisible(false);
   };
 
-  const weightKg = getBodyweightForDate(weightEntries, new Date().toISOString());
+  const weightKg = getBodyweightForDate(weightEntries, endOfLocalDay(today).toISOString());
   const missingFields = missingEnergyProfileFields({ sex, heightCm, ageYears: age }, weightKg);
   // Le bilan du jour compte aussi les seances : meme fonction et memes
   // entrees que l'historique, donc le meme chiffre aux deux endroits.

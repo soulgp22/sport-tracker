@@ -357,7 +357,11 @@ export default function CommunityScreen() {
     } else if (result.errors.length > 0 || result.skipped > 0) {
       appAlert(
         t('community.importPartial'),
-        t('community.importPartialMsg', { programs: result.importedPrograms, exercises: result.importedExercises, skipped: result.skipped }),
+        [
+          t('community.importPartialMsg', { programs: result.importedPrograms, exercises: result.importedExercises, skipped: result.skipped }),
+          // Les premières erreurs disent QUOI vérifier dans le programme importé.
+          ...result.errors.slice(0, 5),
+        ].join('\n'),
         [
           { text: 'OK', style: 'cancel' },
           { text: t('community.seePrograms'), onPress: goToPrograms },
