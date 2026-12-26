@@ -128,7 +128,7 @@ describe('écrans ouverts pendant une modification', () => {
     render(<FoodDetailScreen />);
     act(() => useFoodStore.getState().updateCustomFood('perso', { name: 'Après' }));
     expect(screen.queryAllByText('Après').length).toBeGreaterThan(0);
-    expect(screen.queryAllByText(/^t\(/)).toEqual([]);
+    expect(screen.queryAllByText(/^t\(/).length).toBe(0);
   });
 });
 
@@ -149,7 +149,7 @@ describe('passage à minuit, écran resté ouvert', () => {
 
     sleepUntilTomorrow();
     settle();
-    expect(screen.queryAllByText('777')).toEqual([]);
+    expect(screen.queryAllByText('777').length).toBe(0);
   });
 });
 
