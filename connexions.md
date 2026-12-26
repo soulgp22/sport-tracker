@@ -170,8 +170,11 @@ absente ou fausse — pas que le service est tombé.
 - **Paquet :** `com.sportracker.app`
 - **Piste utilisée :** `internal` (test interne)
 - **Soumission :** `eas submit --platform android --profile production --path <aab>`
-- **Production :** 1.41.0 (versionCode 64) le 2026-11-07 (envoi 31 min) : 5 palettes, 4 polices,
-  roue dentée Réglages sur l'accueil, carte 1RM aux coins de carte. Précédente : 1.40.1
+- **Production :** 1.41.1 (versionCode 65) le 2026-12-26 : correctifs de l'audit de décembre (PR 20),
+  mêmes permissions que la 1.41.0. Compilée dans une copie propre : AAB de 128 Mo au lieu de 178, car
+  873 anciennes images et 5 polices, plus référencées, restaient dans `android/app/build` du dépôt
+  principal. Précédente : 1.41.0 (versionCode 64) le 2026-11-07 (envoi 31 min) : 5 palettes, 4 polices,
+  roue dentée Réglages sur l'accueil, carte 1RM aux coins de carte. Avant : 1.40.1
   (versionCode 63) le 2026-11-07 : pas du jour lus par agrégat Health Connect (Samsung). Avant : 1.40.0 (versionCode 62)
   le 2026-11-06 : l'app s'appelle Platelift ; `play-upload.py` en 33 min puis `play-promote.py`, titre de la
   fiche envoyé par `play-listing.py --apply`. Précédente : 1.39.4
@@ -241,7 +244,9 @@ Builder l'AAB avec `-PuseEasSigning=true`. Un AAB signé avec l'autre clé est
 | npm / npx | ceux de kimi-desktop (le npm standard est cassé sur cette machine) |
 | Build APK + AAB | `cd android && ./gradlew.bat assembleRelease bundleRelease -PuseEasSigning=true` |
 
-⚠️ `android/` n'est pas régénéré à chaque build : avant la prochaine publication,
+⚠️ `android/` n'est pas régénéré à chaque build. La 1.41.1 a été compilée dans une
+copie : le dossier `android/` du dépôt principal est resté en versionCode 64. Avant de
+compiler depuis ce dossier, reporter la version, vider `android/app/build`, et
 `android/gradle.properties` doit contenir `AsyncStorage_db_size_in_MB=50` (posé par
 `plugins/withAsyncStorageSize.js` lors d'un `prebuild`). Sans cette ligne, la base
 reste limitée à 6 Mo.
