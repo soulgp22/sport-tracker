@@ -19,7 +19,9 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(),
     setParams: mockSetParams,
   }),
-  useLocalSearchParams: () => mockParams,
+  // Nouvel objet à chaque appel, comme expo-router quand les paramètres changent :
+  // un objet muté en place serait vu comme inchangé par le React Compiler.
+  useLocalSearchParams: () => ({ ...mockParams }),
 }));
 
 jest.mock('react-native-safe-area-context', () => {

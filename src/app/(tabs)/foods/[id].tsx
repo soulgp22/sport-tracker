@@ -14,7 +14,8 @@ import type { ThemeColors } from '../../../theme/palettes';
 import { fonts } from '../../../theme/fonts';
 import { cardShadow, radius, spacing } from '../../../theme/tokens';
 
-import { useFoodStore } from '../../../store/foodStore';
+import { findFoodById, useFoodStore } from '../../../store/foodStore';
+import { foodUnitLabel } from '../../../constants/foodUnits';
 
 export default function FoodDetailScreen() {
   const c = useColors();
@@ -22,11 +23,15 @@ export default function FoodDetailScreen() {
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const getFoodById = useFoodStore((s) => s.getFoodById);
   const deleteCustomFood = useFoodStore((s) => s.deleteCustomFood);
   const customFoods = useFoodStore((s) => s.customFoods);
 
-  const food = useMemo(() => getFoodById(id), [customFoods, getFoodById, id]);
+  const networkFoods = useFoodStore((s) => s.networkFoodResults);
+
+  const food = useMemo(
+    () => findFoodById(id, customFoods, networkFoods),
+    [customFoods, networkFoods, id]
+  );
 
   const handleDelete = () => {
     if (!food?.isCustom) return;
@@ -47,7 +52,11 @@ export default function FoodDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading} numberOfLines={1}>
@@ -70,7 +79,7 @@ export default function FoodDetailScreen() {
               ) : null}
             </View>
             <Text style={styles.meta}>
-              {food.category} · {food.unit}
+              {food.category} · {foodUnitLabel(food.unit, t)}
             </Text>
           </View>
 

@@ -26,7 +26,7 @@ function fmt(secs: number) {
 }
 
 export default function SessionDetailScreen() {
-  const { t, locale } = useTranslation();
+  const { t, locale, language } = useTranslation();
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -69,13 +69,23 @@ export default function SessionDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={styles.headerBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading} numberOfLines={1}>
           {session.programName ?? t('history.freeSession')}
         </Text>
-        <TouchableOpacity onPress={handleDelete} hitSlop={8} style={styles.headerBtn}>
+        <TouchableOpacity
+          onPress={handleDelete}
+          hitSlop={8}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.delete')}>
           <Ionicons name="trash-outline" size={20} color={c.danger} />
         </TouchableOpacity>
       </View>
@@ -108,7 +118,7 @@ export default function SessionDetailScreen() {
               <View style={styles.exHeader}>
                 <ExerciseThumbnail id={ex.exerciseId} size={40} />
                 <Text style={styles.exName} numberOfLines={1}>
-                  {getCatalogExerciseName(ex.exerciseId, ex.exerciseName || t('session.exerciseFallback', { index: i + 1 }))}
+                  {getCatalogExerciseName(ex.exerciseId, ex.exerciseName || t('session.exerciseFallback', { index: i + 1 }), language)}
                 </Text>
               </View>
               <View style={styles.tableHeader}>

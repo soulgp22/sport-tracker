@@ -170,6 +170,53 @@ describe('profileBackup', () => {
   });
 
   // T5 : aller-retour buildProfileBackup -> parseProfileBackup préserve firstName et lastName
+  /**
+   * La restauration remplace TOUT : un contenu mal forme accepte ici plante les
+   * ecrans a chaque ouverture, alors que les donnees d'origine sont ecrasees.
+   */
+  describe('contenu mal forme', () => {
+    type Loose = Record<string, any>;
+    const set = { actualReps: 10, actualWeight: 60, completed: true };
+    const session = (exercises: unknown) => ({ id: 's', date: '2026-07-03T10:00:00.000Z', exercises });
+    const program = (days: unknown) => ({ id: 'p', name: 'PPL', days });
+    const parseWith = (patch: Loose) => {
+      const backup = JSON.parse(buildProfileBackup()) as Loose;
+      Object.assign(backup.data, patch);
+      return parseProfileBackup(JSON.stringify(backup));
+    };
+
+    it.each([
+      ['programme sans jours', { programs: [{ id: 'p', name: 'PPL' }] }],
+      ['jour sans exercices', { programs: [program([{ id: 'd', name: 'J' }])] }],
+      [
+        'repetitions en texte',
+        {
+          programs: [
+            program([
+              {
+                id: 'd',
+                name: 'J',
+                exercises: [{ exerciseId: 'e', sets: [{ reps: 'dix', weight: 0, restSeconds: 90 }] }],
+              },
+            ]),
+          ],
+        },
+      ],
+      ['exercice de seance sans series', { sessions: [session([{ exerciseId: 'e' }])] }],
+      ['serie sans poids', { sessions: [session([{ exerciseId: 'e', sets: [{ ...set, actualWeight: null }] }])] }],
+    ])('refuse : %s', (_, patch) => {
+      expect(typeof parseWith(patch)).toBe('string');
+    });
+
+    it('accepte une journee vide et une seance complete', () => {
+      const parsed = parseWith({
+        programs: [program([{ id: 'd', name: '', exercises: [] }])],
+        sessions: [session([{ exerciseId: 'e', sets: [set] }])],
+      });
+      expect(typeof parsed).toBe('object');
+    });
+  });
+
   it('aller-retour sauvegarde/restauration preserve firstName et lastName', () => {
     usePerformanceStore.getState().setFirstName('Jeanne');
     usePerformanceStore.getState().setLastName('Dupuis');

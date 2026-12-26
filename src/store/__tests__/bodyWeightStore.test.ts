@@ -27,6 +27,14 @@ describe('bodyWeightStore', () => {
     expect(useBodyWeightStore.getState().entries[0].weight).toBe(82.1);
   });
 
+  it('une pesee a 0 h 30 n ecrase pas celle de la veille', () => {
+    const { addEntry } = useBodyWeightStore.getState();
+    addEntry(80, new Date(2026, 7, 14, 8, 0).toISOString());
+    addEntry(81, new Date(2026, 7, 15, 0, 30).toISOString());
+
+    expect(useBodyWeightStore.getState().entries.map((entry) => entry.weight).sort()).toEqual([80, 81]);
+  });
+
   it('supprime une entree', () => {
     const entry = useBodyWeightStore.getState().addEntry(82.5, '2026-07-09T08:00:00.000Z');
 

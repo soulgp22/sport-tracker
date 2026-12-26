@@ -9,7 +9,7 @@ import { EmptyState } from '../../../../components/ui/EmptyState';
 import { useColors } from '../../../../theme/useColors';
 import { fonts } from '../../../../theme/fonts';
 import type { ThemeColors } from '../../../../theme/palettes';
-import { useFoodStore } from '../../../../store/foodStore';
+import { findFoodById, listFoodCategories, useFoodStore } from '../../../../store/foodStore';
 import { useTranslation } from '../../../../i18n/useTranslation';
 
 export default function EditFoodScreen() {
@@ -18,13 +18,11 @@ export default function EditFoodScreen() {
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const getFoodById = useFoodStore((s) => s.getFoodById);
-  const getCategories = useFoodStore((s) => s.getCategories);
   const updateCustomFood = useFoodStore((s) => s.updateCustomFood);
   const customFoods = useFoodStore((s) => s.customFoods);
 
-  const food = useMemo(() => getFoodById(id), [customFoods, getFoodById, id]);
-  const categories = useMemo(() => getCategories(), [customFoods, getCategories]);
+  const food = useMemo(() => findFoodById(id, customFoods), [customFoods, id]);
+  const categories = useMemo(() => listFoodCategories(customFoods), [customFoods]);
 
   const handleSubmit = (values: FoodFormValues) => {
     updateCustomFood(id, values);
@@ -37,11 +35,15 @@ export default function EditFoodScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading} numberOfLines={1}>
-          Modifier l&apos;aliment
+          {t('foods.editFood')}
         </Text>
         <View style={{ width: 24 }} />
       </View>

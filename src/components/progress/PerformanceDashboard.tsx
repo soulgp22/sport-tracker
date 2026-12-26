@@ -130,7 +130,9 @@ export function PerformanceDashboard({
               </View>
               <TouchableOpacity
                 style={styles.setupButton}
-                onPress={() => router.push('/(tabs)/settings')}>
+                onPress={() => router.push('/(tabs)/settings')}
+                accessibilityRole="button"
+                accessibilityLabel={t('performance.completeProfile')}>
                 <Ionicons name="arrow-forward" size={18} color={c.primaryText} />
               </TouchableOpacity>
             </View>

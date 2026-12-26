@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useColors } from '../../theme/useColors';
+import { foodUnitLabel } from '../../constants/foodUnits';
 import { useTranslation } from '../../i18n/useTranslation';
 import type { ThemeColors } from '../../theme/palettes';
 import { fonts } from '../../theme/fonts';
@@ -41,12 +42,16 @@ export function FoodRow({ food, onPress }: FoodRowProps) {
         </View>
 
         <Text style={styles.meta} numberOfLines={1}>
-          {food.category} · {food.unit}
+          {food.category} · {foodUnitLabel(food.unit, t)}
         </Text>
 
         <Text style={styles.preview} numberOfLines={1}>
-          {Math.round(nutrition.calories)} kcal · P {formatNumber(nutrition.protein)} · G{' '}
-          {formatNumber(nutrition.carbs)} · L {formatNumber(nutrition.fat)}
+          {Math.round(nutrition.calories)} kcal ·{' '}
+          {t('nutrition.macroLine', {
+            protein: formatNumber(nutrition.protein),
+            carbs: formatNumber(nutrition.carbs),
+            fat: formatNumber(nutrition.fat),
+          })}
         </Text>
       </View>
 

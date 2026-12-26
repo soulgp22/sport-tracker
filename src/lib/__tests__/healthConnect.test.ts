@@ -73,23 +73,28 @@ describe('healthConnect', () => {
     await expect(service.readStepsToday()).resolves.toBeNull();
   });
 
-  it('lit les calories quand le module répond', async () => {
+  /**
+   * Les calories se lisent par AGRÉGAT, comme les pas : additionner les
+   * enregistrements bruts comptait deux fois la dépense vue par la montre et
+   * par le téléphone.
+   */
+  it('lit les calories du jour par agrégat, sans doubler deux sources', async () => {
     jest.doMock('react-native-health-connect', () => ({
       SdkAvailabilityStatus: { SDK_AVAILABLE: 3 },
       getSdkStatus: jest.fn().mockResolvedValue(3),
       initialize: jest.fn().mockResolvedValue(true),
       getGrantedPermissions: jest.fn().mockResolvedValue(ALL_GRANTED),
-      readRecords: jest.fn((recordType: string) => {
-        if (recordType === 'ActiveCaloriesBurned') {
-          return Promise.resolve({ records: [{ energy: { inKilocalories: 300.4 } }] });
-        }
-        return Promise.resolve({
-          records: [
-            { energy: { inKilocalories: 2100.6 } },
-            { energy: { inKilocalories: 100 } },
-          ],
-        });
+      // Montre et téléphone ont écrit la même dépense : la somme brute la double.
+      readRecords: jest.fn().mockResolvedValue({
+        records: [{ energy: { inKilocalories: 300.4 } }, { energy: { inKilocalories: 300.4 } }],
       }),
+      aggregateRecord: jest.fn(({ recordType }: { recordType: string }) =>
+        Promise.resolve(
+          recordType === 'ActiveCaloriesBurned'
+            ? { ACTIVE_CALORIES_TOTAL: { inKilocalories: 300.4 }, dataOrigins: ['montre', 'telephone'] }
+            : { ENERGY_TOTAL: { inKilocalories: 2200.6 }, dataOrigins: ['montre'] }
+        )
+      ),
     }));
     const service = loadService();
     await expect(service.isHealthConnectAvailable()).resolves.toBe(true);
@@ -98,6 +103,34 @@ describe('healthConnect', () => {
       active: 300,
       total: 2201,
     });
+  });
+
+  it('garde les calories actives quand la dépense totale est refusée', async () => {
+    jest.doMock('react-native-health-connect', () => ({
+      initialize: jest.fn().mockResolvedValue(true),
+      aggregateRecord: jest.fn(({ recordType }: { recordType: string }) =>
+        recordType === 'ActiveCaloriesBurned'
+          ? Promise.resolve({ ACTIVE_CALORIES_TOTAL: { inKilocalories: 300 }, dataOrigins: ['montre'] })
+          : Promise.reject(new Error('permission refusée'))
+      ),
+    }));
+    const service = loadService();
+    await expect(service.readCaloriesBurnedToday()).resolves.toEqual({ active: 300, total: 0 });
+  });
+
+  it('ignore une dépense totale que personne n’a mesurée', async () => {
+    jest.doMock('react-native-health-connect', () => ({
+      initialize: jest.fn().mockResolvedValue(true),
+      aggregateRecord: jest.fn(({ recordType }: { recordType: string }) =>
+        Promise.resolve(
+          recordType === 'ActiveCaloriesBurned'
+            ? { dataOrigins: [] }
+            : { ENERGY_TOTAL: { inKilocalories: 1565.5 }, dataOrigins: [] }
+        )
+      ),
+    }));
+    const service = loadService();
+    await expect(service.readCaloriesBurnedToday()).resolves.toEqual({ active: 0, total: 0 });
   });
 
   /**

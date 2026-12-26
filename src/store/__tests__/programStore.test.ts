@@ -366,6 +366,82 @@ describe('importPrograms', () => {
   });
 });
 
+describe('fichier importe ecrit par une IA ou un tiers', () => {
+  const importWith = (programs: unknown) =>
+    useProgramStore.getState().importPrograms(JSON.stringify({ version: 1, programs }));
+  const firstSets = () => useProgramStore.getState().programs[0].days[0].exercises[0].sets;
+
+  it('signale une entree illisible sans planter, et importe les autres', () => {
+    const result = importWith([null, 'texte', { name: 12 }, { name: 'Valide', days: null }]);
+    expect(result.importedPrograms).toBe(1);
+    expect(result.skipped).toBe(3);
+    expect(result.errors).toHaveLength(3);
+    expect(useProgramStore.getState().programs[0].days).toEqual([]);
+  });
+
+  it('remplace une valeur illisible par le defaut et le dit', () => {
+    const result = importWith([
+      {
+        name: 'X',
+        days: [
+          null,
+          {
+            name: 'J',
+            exercises: [
+              null,
+              {
+                exerciseId: KNOWN.id,
+                sets: [null, { reps: 'dix', weight: -5, restSeconds: 60 }, { reps: '8', weight: '62,5' }],
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(firstSets()).toEqual([
+      { reps: 10, weight: 0, restSeconds: 60 },
+      { reps: 8, weight: 62.5, restSeconds: 90 },
+    ]);
+    expect(result.errors).toHaveLength(1);
+  });
+});
+
+describe('relecture au demarrage', () => {
+  const merge = (persisted: unknown) => {
+    const { merge: mergePersisted } = useProgramStore.persist.getOptions();
+    return mergePersisted!(persisted, useProgramStore.getInitialState());
+  };
+  const saved = { id: 'p', name: 'A', days: [], createdAt: '', updatedAt: '' };
+
+  it('garde le profil d’equipement choisi et la bibliotheque d’exercices', () => {
+    const exercise = { id: 'e', name: 'Curl', muscleGroup: 'Bras' };
+    const state = merge({ programs: [{ ...saved, equipmentProfileId: 'dumbbells' }], exercises: [exercise] });
+    expect(state.programs[0].equipmentProfileId).toBe('dumbbells');
+    expect(state.exercises).toEqual([exercise]);
+  });
+
+  it('migre toujours l’ancien champ', () => {
+    const [program] = merge({ programs: [{ ...saved, gymProfileId: 'all' }] }).programs;
+    expect(program.equipmentProfileId).toBe('full-gym');
+    expect(program).not.toHaveProperty('gymProfileId');
+  });
+
+  it('ne leve pas sur une sauvegarde abimee', () => {
+    expect(merge(undefined).programs).toEqual([]);
+    expect(merge({ programs: 'x' }).programs).toEqual([]);
+    expect(merge({ programs: [null, saved] }).programs).toHaveLength(1);
+  });
+});
+
+describe('copie pour un autre materiel', () => {
+  it('porte le nom traduit du profil, pas sa cle i18n', () => {
+    const program = useProgramStore.getState().addProgram('Full body');
+    const copy = useProgramStore.getState().duplicateProgramForEquipment(program.id, 'dumbbells');
+    expect(copy?.name.startsWith('Full body · ')).toBe(true);
+    expect(copy?.name).not.toMatch(/\w\.\w/);
+  });
+});
+
 describe('exercise library', () => {
   it('adds an exercise to the library', () => {
     const ex = useProgramStore.getState().addExercise('Bench Press', 'Chest');

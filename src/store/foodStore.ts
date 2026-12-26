@@ -63,6 +63,61 @@ function sortCategories(categories: string[]) {
   return [...categories].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
+/** Tous les aliments locaux : embarqués puis personnels. */
+export function listFoods(customFoods: Food[]): Food[] {
+  return [...defaultFoods, ...customFoods];
+}
+
+export function listFoodCategories(customFoods: Food[]): string[] {
+  return sortCategories([...new Set(listFoods(customFoods).map((food) => food.category))]);
+}
+
+/**
+ * Un aliment par son identifiant. `networkFoods` (dernière recherche serveur)
+ * passe en dernier : sans lui, toucher un résultat du serveur ouvrait une fiche
+ * « Aliment introuvable ».
+ */
+export function findFoodById(
+  id: string,
+  customFoods: Food[],
+  networkFoods: Food[] = []
+): Food | undefined {
+  return (
+    listFoods(customFoods).find((food) => food.id === id) ??
+    networkFoods.find((food) => food.id === id)
+  );
+}
+
+/**
+ * Recherche locale fusionnée avec les résultats du serveur.
+ *
+ * Ces quatre fonctions sont PURES : un écran leur passe les listes qu'il
+ * observe. Appeler `getState`/`get()` depuis un `useMemo` figeait les écrans
+ * Aliments, car le React Compiler retire une dépendance que le calcul ne lit pas.
+ */
+export function mergeFoodSearch(
+  query: string,
+  customFoods: Food[],
+  networkFoodResults: Food[]
+): Food[] {
+  const term = normalize(query);
+  const merged = new Map<string, Food>();
+  // Ordre des sources : serveur, puis aliments personnels (qui l'emportent à
+  // identifiant égal), puis aliments embarqués quand rien d'autre ne les fournit.
+  for (const food of networkFoodResults) merged.set(food.id, food);
+  for (const food of customFoods) merged.set(food.id, food);
+  for (const food of defaultFoods) {
+    if (!merged.has(food.id)) merged.set(food.id, food);
+  }
+
+  const allFoods = [...merged.values()];
+  if (!term) return allFoods;
+  return allFoods.filter((food) => normalize(food.name).includes(term));
+}
+
+/** Numéro de la dernière recherche lancée : seule sa réponse compte. */
+let latestSearch = 0;
+
 function resultToSearchError(r: CatalogSearchResult<Food>): FoodSearchError {
   if (r.kind === 'unavailable') return 'unavailable';
   if (r.kind === 'server-not-configured') return 'server-not-configured';
@@ -77,54 +132,30 @@ export const useFoodStore = create<FoodState>()(
       searchLoading: false,
       searchError: 'none' as FoodSearchError,
 
-      getAllFoods: () => [...defaultFoods, ...get().customFoods],
+      getAllFoods: () => listFoods(get().customFoods),
 
       getDefaultFoods: () => defaultFoods,
 
       getCustomFoods: () => get().customFoods,
 
-      /** Fusionne les résultats réseau avec les aliments personnels (isCustom) et les aliments par défaut. */
-      searchFoods: (query) => {
-        const term = normalize(query);
-        const customFoods = get().customFoods;
-        const networkResults = get().networkFoodResults;
-
-        // Fusion des sources : serveur + aliments personnels (isCustom) + aliments par défaut
-        const merged = new Map<string, Food>();
-
-        // 1. Aliments serveur
-        for (const food of networkResults) {
-          merged.set(food.id, food);
-        }
-
-        // 2. Aliments personnels (isCustom: true) — écrasent le serveur si même id
-        for (const food of customFoods) {
-          merged.set(food.id, food);
-        }
-
-        // 3. Aliments par défaut (pour les recherches vides ou quand le serveur est indisponible)
-        for (const food of defaultFoods) {
-          if (!merged.has(food.id)) {
-            merged.set(food.id, food);
-          }
-        }
-
-        const allFoods = [...merged.values()];
-
-        if (!term) return allFoods;
-        return allFoods.filter((food) => normalize(food.name).includes(term));
-      },
+      searchFoods: (query) => mergeFoodSearch(query, get().customFoods, get().networkFoodResults),
 
       searchFoodsAsync: async (query) => {
+        latestSearch += 1;
+        const search = latestSearch;
         set({ searchLoading: true, searchError: 'none' });
         try {
           const result = await searchFoodsApi(query, 200, 0);
+          // Une réponse lente à « po » arrivait après celle de « poulet » et la
+          // remplaçait à l'écran.
+          if (search !== latestSearch) return;
           set({
             searchLoading: false,
             searchError: resultToSearchError(result),
             networkFoodResults: result.kind === 'found' ? result.items : [],
           });
         } catch {
+          if (search !== latestSearch) return;
           set({ searchLoading: false, searchError: 'unavailable', networkFoodResults: [] });
         }
       },
@@ -134,9 +165,9 @@ export const useFoodStore = create<FoodState>()(
         return get().getAllFoods().filter((food) => food.category === category);
       },
 
-      getFoodById: (id) => get().getAllFoods().find((food) => food.id === id),
+      getFoodById: (id) => findFoodById(id, get().customFoods),
 
-      getCategories: () => sortCategories([...new Set(get().getAllFoods().map((food) => food.category))]),
+      getCategories: () => listFoodCategories(get().customFoods),
 
       addCustomFood: (food) => {
         const customFood = asCustomFood(food);

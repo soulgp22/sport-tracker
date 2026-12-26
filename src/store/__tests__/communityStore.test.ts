@@ -76,6 +76,9 @@ beforeEach(() => {
   useFoodStore.setState({ customFoods: [] });
 });
 
+/** Chaque telechargement doit pouvoir etre abandonne : sans delai, l'ecran chargeait sans fin. */
+const withAbortSignal = expect.objectContaining({ signal: expect.any(AbortSignal) });
+
 describe('communityStore', () => {
   it('fetches and caches the community manifest', async () => {
     const manifest = manifestFixture();
@@ -83,7 +86,7 @@ describe('communityStore', () => {
 
     const result = await useCommunityStore.getState().fetchManifest();
 
-    expect(fetchMock).toHaveBeenCalledWith(COMMUNITY_MANIFEST_URL);
+    expect(fetchMock).toHaveBeenCalledWith(COMMUNITY_MANIFEST_URL, withAbortSignal);
     expect(result).toEqual(manifest);
     expect(useCommunityStore.getState()).toMatchObject({
       data: manifest,
@@ -248,7 +251,10 @@ describe('communityStore', () => {
 
     const result = await useCommunityStore.getState().downloadProgram(entry);
 
-    expect(fetchMock).toHaveBeenCalledWith(`${COMMUNITY_BASE_URL}${entry.file}`);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${COMMUNITY_BASE_URL}${entry.file}`,
+      withAbortSignal
+    );
     expect(result.importedPrograms).toBe(1);
     expect(result.errors).toEqual([]);
     expect(useProgramStore.getState().programs).toHaveLength(1);
@@ -272,7 +278,10 @@ describe('communityStore', () => {
 
     const result = await useCommunityStore.getState().downloadFoodDatabase(entry);
 
-    expect(fetchMock).toHaveBeenCalledWith(`${COMMUNITY_BASE_URL}${entry.file}`);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${COMMUNITY_BASE_URL}${entry.file}`,
+      withAbortSignal
+    );
     expect(result.added).toBe(1);
     expect(result.errors).toEqual([]);
   });

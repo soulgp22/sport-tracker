@@ -20,6 +20,7 @@ import type { ThemeColors } from '../../theme/palettes';
 import { useColors } from '../../theme/useColors';
 import { TextInput } from '../ui/TextInput';
 import { APP_NAME } from '../../config/brand';
+import { useTranslation } from '../../i18n/useTranslation';
 
 interface RetailerPickerProps {
   entries: CommunityFoodDatabaseEntry[];
@@ -68,6 +69,7 @@ export function RetailerPicker({
   onRefresh,
 }: RetailerPickerProps) {
   const c = useColors();
+  const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -106,7 +108,7 @@ export function RetailerPicker({
           </Text>
           {selected ? (
             <Text style={styles.triggerMeta} numberOfLines={2}>
-              {coveredRetailers(selected)} · {selected.foodsCount} aliments · {selected.license ?? githubLabel}
+              {coveredRetailers(selected)} · {t('community.foodsCount', { count: selected.foodsCount })} · {selected.license ?? githubLabel}
             </Text>
           ) : null}
         </View>
@@ -122,7 +124,11 @@ export function RetailerPicker({
         animationType="slide"
         onRequestClose={() => setOpen(false)}>
         <View style={styles.modalRoot}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <Pressable
+            accessible={false}
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+          />
           <SafeAreaView style={styles.sheet} edges={['bottom']}>
             <View style={styles.grabber} />
             <View style={styles.sheetHeader}>
@@ -152,6 +158,7 @@ export function RetailerPicker({
               {onRefresh ? (
                 <TouchableOpacity
                   accessibilityRole="button"
+                  accessibilityLabel={t('community.refresh')}
                   style={styles.refreshButton}
                   onPress={onRefresh}
                   disabled={loading}>
@@ -202,7 +209,7 @@ export function RetailerPicker({
                     <View style={styles.optionCopy}>
                       <Text style={styles.optionTitle} numberOfLines={1}>{primaryLabel(item)}</Text>
                       <Text style={styles.optionMeta} numberOfLines={2}>
-                        {coveredRetailers(item)} · {item.foodsCount} aliments · {item.license ?? githubLabel}
+                        {coveredRetailers(item)} · {t('community.foodsCount', { count: item.foodsCount })} · {item.license ?? githubLabel}
                       </Text>
                     </View>
                     {active ? <Ionicons name="checkmark-circle" size={21} color={c.primary} /> : null}

@@ -1,9 +1,11 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+
+import { useLanguageStore } from '../../store/languageStore';
 import {
   configureNotifications,
-  dismissOngoingRestTimerNotification,
-  presentOngoingRestTimerNotification,
+  dismissRestOngoingNotification,
+  presentRestOngoingNotification,
   scheduleRestEndNotification,
 } from '../restTimerNotifications';
 
@@ -20,7 +22,7 @@ afterEach(() => {
 });
 
 describe('restTimerNotifications – notification replacement', () => {
-  it('uses the stable identifier "rest-timer-end" so new notifications replace old ones', async () => {
+  it('uses a stable identifier so new notifications replace old ones', async () => {
     await configureNotifications();
 
     const futureDate = new Date(now.getTime() + 90_000);
@@ -29,7 +31,7 @@ describe('restTimerNotifications – notification replacement', () => {
     // Verify the first call used the stable identifier
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
-        identifier: 'rest-timer-end',
+        identifier: 'rest-timer',
       })
     );
 
@@ -40,38 +42,52 @@ describe('restTimerNotifications – notification replacement', () => {
     // Both calls use the same identifier → notification replacement
     const calls = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls;
     const identifiers = calls.map((call: unknown[]) => (call[0] as { identifier: string }).identifier);
-    expect(identifiers).toEqual(['rest-timer-end', 'rest-timer-end']);
+    expect(identifiers).toEqual(['rest-timer', 'rest-timer']);
   });
 
-  it('presentOngoingRestTimerNotification uses stable identifier "rest-timer-ongoing"', async () => {
-    await presentOngoingRestTimerNotification(90);
+  it('affiche l’heure de reprise une fois, tout de suite, sur un canal silencieux', async () => {
+    const end = new Date(2026, 2, 1, 14, 32, 10);
+    jest.setSystemTime(new Date(2026, 2, 1, 14, 31, 10));
+    await presentRestOngoingNotification(end);
 
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        identifier: 'rest-timer-ongoing',
-      })
-    );
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    const [request] = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0];
+    expect(request.content.title).toBe('Repos');
+    expect(request.content.body).toBe('Reprise à 14:32:10');
+    expect(request.content.sticky).toBe(true);
+    // Pas de `type` ni de délai : une alarme à 1 s n'avait jamais le temps de partir.
+    expect(request.trigger).toEqual({ channelId: 'rest-timer-ongoing-v1' });
   });
 
-  it('dismissOngoingRestTimerNotification cancels and dismisses the ongoing notification', async () => {
-    await dismissOngoingRestTimerNotification();
+  it('porte le même identifiant que « Repos terminé », qui la remplace app tuée', async () => {
+    const end = new Date(now.getTime() + 90_000);
+    await presentRestOngoingNotification(end);
+    await scheduleRestEndNotification(end);
 
-    expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
-      'rest-timer-ongoing'
-    );
-    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(
-      'rest-timer-ongoing'
-    );
+    const calls = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls;
+    expect(calls.map(([request]) => request.identifier)).toEqual(['rest-timer', 'rest-timer']);
   });
 
-  it('sets the sticky flag on ongoing countdown notification', async () => {
-    await presentOngoingRestTimerNotification(45);
+  it('retire l’heure de reprise mais laisse « Repos terminé »', async () => {
+    const presented = (kind: string) => [
+      { request: { identifier: 'rest-timer', content: { data: { kind } } } },
+    ];
+    const getPresented = Notifications.getPresentedNotificationsAsync as jest.Mock;
 
-    const callContent = (Notifications.scheduleNotificationAsync as jest.Mock).mock
-      .calls[0][0].content;
+    getPresented.mockResolvedValueOnce(presented('rest-timer-end'));
+    await dismissRestOngoingNotification();
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalled();
 
-    expect(callContent.sticky).toBe(true);
-    expect(callContent.title).toContain('Repos');
-    expect(callContent.body).toContain('00:45');
+    getPresented.mockResolvedValueOnce(presented('rest-timer-ongoing'));
+    await dismissRestOngoingNotification();
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('rest-timer');
+  });
+
+  it('suit la langue choisie', async () => {
+    useLanguageStore.setState({ language: 'de' });
+    await scheduleRestEndNotification(new Date(now.getTime() + 90_000));
+    useLanguageStore.setState({ language: 'fr' });
+    const [request] = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0];
+    expect(request.content.title).toBe('Pause vorbei');
   });
 });

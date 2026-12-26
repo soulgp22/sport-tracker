@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CalorieTrendChart } from '../../../components/nutrition/CalorieTrendChart';
@@ -9,7 +9,9 @@ import { useColors } from '../../../theme/useColors';
 import type { ThemeColors } from '../../../theme/palettes';
 import { fonts } from '../../../theme/fonts';
 import { makeShadows, radius, spacing } from '../../../theme/tokens';
+import { startOfLocalDay } from '../../../lib/dateKeys';
 import { getCalorieTrend } from '../../../lib/nutritionCalc';
+import { useTodayKey } from '../../../hooks/useTodayKey';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useFoodDiaryStore } from '../../../store/foodDiaryStore';
 import { useNutritionGoalsStore } from '../../../store/nutritionGoalsStore';
@@ -24,30 +26,33 @@ const periods = [
 type Period = (typeof periods)[number];
 
 export default function NutritionHistoryScreen() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const [, forceTick] = useReducer((x: number) => x + 1, 0);
   const [selectedPeriod, setSelectedPeriod] = useState<Period>(periods[0]);
   const entriesState = useFoodDiaryStore((s) => s.entries);
   const goals = useNutritionGoalsStore((s) => s.goals);
 
-  useFocusEffect(
-    useCallback(() => {
-      forceTick();
-    }, [])
-  );
-
+  const today = useTodayKey();
   const trend = useMemo(
-    () => getCalorieTrend(entriesState, selectedPeriod.days, selectedPeriod.bucket),
-    [entriesState, selectedPeriod]
+    () =>
+      getCalorieTrend(entriesState, selectedPeriod.days, selectedPeriod.bucket, {
+        locale,
+        now: startOfLocalDay(today),
+      }),
+    [entriesState, selectedPeriod, locale, today]
   );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('nutrition.historyTitle')}</Text>

@@ -208,6 +208,26 @@ describe('foodStore', () => {
     expect(useFoodStore.getState().searchError).toBe('unavailable');
   });
 
+  it('ignore la réponse d’une recherche déjà remplacée par une autre', async () => {
+    const answers: ((items: Food[]) => void)[] = [];
+    (searchFoodsApi as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answers.push((items) => resolve({ kind: 'found', items, total: items.length }))
+        )
+    );
+    const item = (id: string) => ({ id, name: id }) as Food;
+
+    const older = useFoodStore.getState().searchFoodsAsync('po');
+    const newer = useFoodStore.getState().searchFoodsAsync('poulet');
+    answers[1]([item('poulet')]);
+    await newer;
+    answers[0]([item('po')]);
+    await older;
+
+    expect(useFoodStore.getState().networkFoodResults.map((entry) => entry.id)).toEqual(['poulet']);
+  });
+
   // T2 : les aliments personnels survivent à une recherche serveur
   it('conserve les aliments personnels dans les résultats fusionnés après une recherche serveur', async () => {
     useFoodStore.getState().addCustomFood(

@@ -6,11 +6,13 @@ import { getRemainingRestSeconds, useActiveSessionStore } from '../../store/acti
 import { fonts } from '../../theme/fonts';
 import { spacing } from '../../theme/tokens';
 
+import { useTranslation } from '../../i18n/useTranslation';
 import { useColors } from '../../theme/useColors';
 import type { ThemeColors } from '../../theme/palettes';
 
 export function RestTimerBanner() {
   const c = useColors();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(c), [c]);
   const restTimerActive = useActiveSessionStore((s) => s.active?.restTimerActive ?? false);
@@ -41,9 +43,9 @@ export function RestTimerBanner() {
       onPress={restoreRestTimer}
       style={[styles.banner, { paddingTop: insets.top + 4 }]}
       accessibilityRole="button"
-      accessibilityLabel={`Repos : ${mm}:${ss} — Appuyer pour rouvrir`}>
+      accessibilityLabel={t('session.restBannerA11y', { time: `${mm}:${ss}` })}>
       <Text style={styles.label}>⏱ {mm}:{ss}</Text>
-      <Text style={styles.hint}>Appuyer pour rouvrir</Text>
+      <Text style={styles.hint}>{t('session.restBannerHint')}</Text>
     </TouchableOpacity>
   );
 }

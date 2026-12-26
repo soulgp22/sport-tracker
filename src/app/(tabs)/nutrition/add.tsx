@@ -16,10 +16,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { appAlert } from '../../../components/ui/AppDialog';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { SearchStatus } from '../../../components/ui/SearchStatus';
 import { TextInput } from '../../../components/ui/TextInput';
 import { BarcodeScannerModal } from '../../../components/nutrition/BarcodeScannerModal';
 import { canUseMealPhoto } from '../../../lib/mealPhotoCapability';
 import { useMealPhotoQuota } from '../../../hooks/useMealPhotoQuota';
+import { useDebouncedSearch } from '../../../hooks/useDebouncedSearch';
+import { useTodayKey } from '../../../hooks/useTodayKey';
 import { mealPhotoT as mt } from '../../../i18n/mealPhotoFallback';
 import { useColors } from '../../../theme/useColors';
 import type { ThemeColors } from '../../../theme/palettes';
@@ -33,14 +36,11 @@ import {
 } from '../../../lib/nutritionCalc';
 import { fetchOffFood } from '../../../lib/openFoodFacts';
 import { useFoodDiaryStore } from '../../../store/foodDiaryStore';
-import { useFoodStore } from '../../../store/foodStore';
+import { mergeFoodSearch, useFoodStore } from '../../../store/foodStore';
 import { collectMealGroups, mealTypeLabel, MEAL_ORDER } from '../../../constants/meals';
 import type { Food, MealType } from '../../../types';
 import { useTranslation } from '../../../i18n/useTranslation';
-
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
+import { foodUnitLabel } from '../../../constants/foodUnits';
 
 function getDefaultMealType(): MealType {
   const hour = new Date().getHours();
@@ -104,11 +104,12 @@ export default function AddMealScreen() {
   const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const searchFoods = useFoodStore((s) => s.searchFoods);
+  const today = useTodayKey();
   const searchFoodsAsync = useFoodStore((s) => s.searchFoodsAsync);
   const searchLoading = useFoodStore((s) => s.searchLoading);
   const searchError = useFoodStore((s) => s.searchError);
   const customFoods = useFoodStore((s) => s.customFoods);
+  const networkFoods = useFoodStore((s) => s.networkFoodResults);
   const getAllFoods = useFoodStore((s) => s.getAllFoods);
   const addCustomFood = useFoodStore((s) => s.addCustomFood);
   const addFoodEntry = useFoodDiaryStore((s) => s.addFoodEntry);
@@ -159,12 +160,12 @@ export default function AddMealScreen() {
     };
   }, []);
 
-  // Déclenche la recherche réseau à chaque changement de requête
-  useEffect(() => {
-    searchFoodsAsync(query);
-  }, [query, searchFoodsAsync]);
+  useDebouncedSearch(query, searchFoodsAsync);
 
-  const results = useMemo(() => searchFoods(query), [customFoods, query, searchFoods]);
+  const results = useMemo(
+    () => mergeFoodSearch(query, customFoods, networkFoods),
+    [customFoods, networkFoods, query]
+  );
   const quantityNumber = parseQuantity(quantity);
   const loggableByUnit = selectedFood !== null && canLogByUnit(selectedFood);
   const byUnit = loggableByUnit && quantityMode === 'units';
@@ -199,7 +200,7 @@ export default function AddMealScreen() {
     if (!selectedFood || quantityInGrams <= 0) return;
 
     addFoodEntry({
-      date: todayKey(),
+      date: today,
       mealType,
       foodId: selectedFood.id,
       foodName: selectedFood.name,
@@ -267,7 +268,12 @@ export default function AddMealScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('nutrition.addMeal')}</Text>
@@ -318,58 +324,47 @@ export default function AddMealScreen() {
               </View>
             ) : null}
 
-            {searchLoading ? (
-              <View style={styles.emptyList}>
-                <EmptyState
-                  icon="hourglass-outline"
-                  title={t('foods.loading')}
-                />
-              </View>
-            ) : searchError !== 'none' && query.trim().length > 0 ? (
-              <View style={styles.emptyList}>
-                <EmptyState
-                  icon="cloud-offline-outline"
-                  title={t('foods.unavailable')}
-                  subtitle={t('foods.unavailableHelp')}
-                  actionLabel={t('foods.retry')}
-                  onAction={() => searchFoodsAsync(query)}
-                />
-              </View>
-            ) : (
-              <FlatList
-                data={results}
-                keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
-                  <FoodResultRow food={item} onPress={() => handleSelectFood(item)} />
-                )}
-                ListEmptyComponent={
-                  query.trim().length > 0 ? (
-                    <EmptyState
-                      icon="search-outline"
-                      title={t('nutrition.add.noResults')}
-                      subtitle={t('nutrition.add.noResultsHelp')}
-                      actionLabel={t('nutrition.add.scanBarcodeCTA')}
-                      onAction={() => setScannerVisible(true)}
-                      secondaryActionLabel={t('nutrition.add.manualEntryCTA')}
-                      onSecondaryAction={() =>
-                        router.push({
-                          pathname: '/(tabs)/foods/new',
-                          params: { name: query },
-                        } as never)
-                      }
-                    />
-                  ) : (
-                    <EmptyState
-                      icon="search-outline"
-                      title={t('nutrition.add.noResults')}
-                      subtitle={t('nutrition.add.noResultsHelp')}
-                    />
-                  )
-                }
-                contentContainerStyle={results.length > 0 ? styles.resultsList : styles.emptyList}
-                keyboardShouldPersistTaps="handled"
+            {query.trim().length > 0 ? (
+              <SearchStatus
+                loading={searchLoading}
+                offline={searchError !== 'none'}
+                onRetry={() => void searchFoodsAsync(query)}
               />
-            )}
+            ) : null}
+
+            <FlatList
+              data={results}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <FoodResultRow food={item} onPress={() => handleSelectFood(item)} />
+              )}
+              ListEmptyComponent={
+                query.trim().length > 0 ? (
+                  <EmptyState
+                    icon="search-outline"
+                    title={t('nutrition.add.noResults')}
+                    subtitle={t('nutrition.add.noResultsHelp')}
+                    actionLabel={t('nutrition.add.scanBarcodeCTA')}
+                    onAction={() => setScannerVisible(true)}
+                    secondaryActionLabel={t('nutrition.add.manualEntryCTA')}
+                    onSecondaryAction={() =>
+                      router.push({
+                        pathname: '/(tabs)/foods/new',
+                        params: { name: query },
+                      } as never)
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon="search-outline"
+                    title={t('nutrition.add.noResults')}
+                    subtitle={t('nutrition.add.noResultsHelp')}
+                  />
+                )
+              }
+              contentContainerStyle={results.length > 0 ? styles.resultsList : styles.emptyList}
+              keyboardShouldPersistTaps="handled"
+            />
           </View>
         ) : (
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -405,7 +400,7 @@ export default function AddMealScreen() {
 
             <TextInput
               label={`${t('nutrition.add.quantity')} (${
-                byUnit ? t('nutrition.add.modeUnits') : selectedFood.unit
+                byUnit ? t('nutrition.add.modeUnits') : foodUnitLabel(selectedFood.unit, t)
               })`}
               value={quantity}
               onChangeText={setQuantity}
@@ -467,9 +462,11 @@ export default function AddMealScreen() {
               ) : null}
               <Text style={styles.previewCalories}>{calculatedNutrition.calories} kcal</Text>
               <Text style={styles.previewMacros}>
-                P {formatNumber(calculatedNutrition.protein)} g · G{' '}
-                {formatNumber(calculatedNutrition.carbs)} g · L{' '}
-                {formatNumber(calculatedNutrition.fat)} g
+                {t('nutrition.macroLine', {
+                  protein: `${formatNumber(calculatedNutrition.protein)} g`,
+                  carbs: `${formatNumber(calculatedNutrition.carbs)} g`,
+                  fat: `${formatNumber(calculatedNutrition.fat)} g`,
+                })}
               </Text>
             </View>
 
@@ -498,7 +495,7 @@ export default function AddMealScreen() {
             return (
               <PhotoReview
                 mealType={mealType}
-                date={todayKey()}
+                date={today}
                 onClose={() => setPhotoVisible(false)}
                 onAdded={() => {
                   setPhotoVisible(false);

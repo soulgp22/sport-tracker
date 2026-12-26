@@ -65,6 +65,8 @@ import { combineAiProgramPrompt } from '../../lib/aiProgramPrompt';
 import type { ActivityLevel, ExperienceLevel } from '../../types/performance';
 import { cardShadow, radius, spacing } from '../../theme/tokens';
 import { APP_NAME } from '../../config/brand';
+import { localDayKey } from '../../lib/dateKeys';
+import { useActiveSessionStore } from '../../store/activeSessionStore';
 
 
 const ACTIVITY_OPTIONS: { id: ActivityLevel; labelKey: string }[] = [
@@ -241,7 +243,7 @@ export default function SettingsScreen() {
     try {
       setProfileExporting(true);
       const content = buildProfileBackup();
-      const filename = `sport-tracker-profil-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `sport-tracker-profil-${localDayKey(new Date())}.json`;
 
       if (Platform.OS === 'web') {
         const blob = new Blob([content], { type: 'application/json' });
@@ -398,7 +400,7 @@ export default function SettingsScreen() {
     try {
       setTrainingExporting(true);
       const content = await exportRecordsJson();
-      const filename = `sport-tracker-ai-training-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `sport-tracker-ai-training-${localDayKey(new Date())}.json`;
 
       if (Platform.OS === 'web') {
         const blob = new Blob([content], { type: 'application/json' });
@@ -474,6 +476,9 @@ export default function SettingsScreen() {
             useSessionStore.getState().sessions.forEach((s) =>
               useSessionStore.getState().deleteSession(s.id)
             );
+            // Enregistree sur le telephone, la seance en cours survivrait a « tout
+            // supprimer » et reviendrait dans l'historique a la serie suivante.
+            useActiveSessionStore.getState().cancelSession();
           },
         },
       ]

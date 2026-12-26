@@ -1,3 +1,5 @@
+import { translateNow } from '../i18n/translateNow';
+
 const headerAliases: Record<string, string> = {
   nom: 'name',
   name: 'name',
@@ -99,7 +101,7 @@ export function parseFoodsCsv(text: string): { foods: unknown[]; errors: string[
   const errors: string[] = [];
 
   if (lines.length === 0) {
-    return { foods: [], errors: ['Colonne requise manquante : name, category, calories, protein, carbs, fat'] };
+    return { foods: [], errors: [translateNow('foodImport.csvColumns', { columns: requiredColumns.join(', ') })] };
   }
 
   const headerLine = lines[0];
@@ -110,7 +112,7 @@ export function parseFoodsCsv(text: string): { foods: unknown[]; errors: string[
   const missingColumns = requiredColumns.filter((column) => !headerSet.has(column));
 
   if (missingColumns.length > 0) {
-    return { foods: [], errors: [`Colonne requise manquante : ${missingColumns.join(', ')}`] };
+    return { foods: [], errors: [translateNow('foodImport.csvColumns', { columns: missingColumns.join(', ') })] };
   }
 
   const foods: unknown[] = [];
@@ -131,11 +133,11 @@ export function parseFoodsCsv(text: string): { foods: unknown[]; errors: string[
     const rowErrors: string[] = [];
 
     if (!name) {
-      rowErrors.push(`Ligne ${lineNumber} : "name" est obligatoire.`);
+      rowErrors.push(translateNow('foodImport.csvRequired', { line: lineNumber, column: 'name' }));
     }
 
     if (!category) {
-      rowErrors.push(`Ligne ${lineNumber} : "category" est obligatoire.`);
+      rowErrors.push(translateNow('foodImport.csvRequired', { line: lineNumber, column: 'category' }));
     }
 
     const nutritionPer100g: Record<string, number> = {};
@@ -144,7 +146,7 @@ export function parseFoodsCsv(text: string): { foods: unknown[]; errors: string[
       const parsed = parseNumber(values[column] ?? '');
 
       if (parsed === null) {
-        rowErrors.push(`Ligne ${lineNumber} : "${column}" doit être un nombre.`);
+        rowErrors.push(translateNow('foodImport.csvNumber', { line: lineNumber, column }));
       } else {
         nutritionPer100g[column] = parsed;
       }

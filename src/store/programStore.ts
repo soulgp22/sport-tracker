@@ -1,8 +1,17 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { asyncStorageAdapter } from '../storage/storageAdapter';
+import { translateNow } from '../i18n/translateNow';
 import { assertImportTextSize } from '../lib/importLimits';
-import type { Program, Exercise, ProgramDay, ProgramExercise, ImportResult } from '../types';
+import { parseDecimalInput } from '../lib/parseNumberInput';
+import type {
+  Program,
+  Exercise,
+  ProgramDay,
+  ProgramExercise,
+  ProgramSet,
+  ImportResult,
+} from '../types';
 import {
   findCatalogExerciseByName,
   getCatalogExercise,
@@ -20,61 +29,79 @@ import type { EquipmentProfileId } from '../types/equipment';
 
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-interface ImportPayloadProgram {
-  name?: string;
-  days?: ImportPayloadDay[];
+/*
+ * Le fichier importe peut venir d'une IA ou d'un autre utilisateur : RIEN n'y est
+ * suppose. Il est lu comme `unknown`, champ par champ. Le typer d'avance laissait
+ * passer un `null` (l'import plantait) ou « dix » repetitions (enregistre tel
+ * quel dans le programme).
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-interface ImportPayloadDay {
-  name?: string;
-  exercises?: ImportPayloadExercise[];
+function readText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-interface ImportPayloadExercise {
-  exerciseId?: string;
-  exerciseName?: string;
-  alternativeExerciseIds?: string[];
-  alternativeExerciseNames?: string[];
-  sets?: ImportPayloadSet[];
+function readRecords(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-interface ImportPayloadSet {
-  reps?: number;
-  weight?: number;
-  restSeconds?: number;
+function readTexts(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function parseAndValidateImport(jsonString: string): ImportPayloadProgram[] | string {
+const DEFAULT_IMPORTED_SET: ProgramSet = { reps: 10, weight: 0, restSeconds: 90 };
+
+/** Series du fichier. `invalid` : une valeur presente etait illisible, remplacee par le defaut. */
+function readImportedSets(value: unknown): { sets: ProgramSet[]; invalid: boolean } {
+  let invalid = false;
+  const readNumber = (raw: unknown, fallback: number) => {
+    if (raw === undefined || raw === null) return fallback;
+    const parsed = typeof raw === 'string' ? parseDecimalInput(raw) : raw;
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) return parsed;
+    invalid = true;
+    return fallback;
+  };
+  const sets = readRecords(value).map((raw) => ({
+    reps: Math.round(readNumber(raw.reps, DEFAULT_IMPORTED_SET.reps)),
+    weight: readNumber(raw.weight, DEFAULT_IMPORTED_SET.weight),
+    restSeconds: Math.round(readNumber(raw.restSeconds, DEFAULT_IMPORTED_SET.restSeconds)),
+  }));
+  return { sets, invalid };
+}
+
+function parseAndValidateImport(jsonString: string): unknown[] | string {
   let parsed: unknown;
   try {
     assertImportTextSize(jsonString);
     parsed = JSON.parse(jsonString);
   } catch {
-    return 'Le fichier n\'est pas un JSON valide.';
+    return translateNow('import.invalidJson');
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return 'Format de fichier invalide.';
+    return translateNow('import.invalidFormat');
   }
 
   if (Array.isArray(parsed)) {
-    return parsed as ImportPayloadProgram[];
+    return parsed;
   }
 
   const root = parsed as Record<string, unknown>;
   if (!root.version || typeof root.version !== 'number') {
-    return 'Version du fichier manquante.';
+    return translateNow('import.missingVersion');
   }
   if (root.version > 1) {
-    return `Version ${root.version} non supportée. Veuillez mettre à jour l'application.`;
+    return translateNow('import.unsupportedVersion', { version: root.version });
   }
 
   const programs = root.programs;
   if (!Array.isArray(programs) || programs.length === 0) {
-    return 'Aucun programme trouvé dans le fichier.';
+    return translateNow('import.noPrograms');
   }
 
-  return programs as ImportPayloadProgram[];
+  return programs;
 }
 
 function emptyImportResult(errors: string[] = []): ImportResult {
@@ -148,7 +175,7 @@ export const useProgramStore = create<ProgramState>()(
         const profile = getEquipmentProfile(equipmentProfileId);
         const copy: Program = {
           id: uid(),
-          name: `${source.name} · ${profile.i18nKey}`,
+          name: `${source.name} · ${translateNow(profile.i18nKey)}`,
           equipmentProfileId,
           days: source.days.map((day, dayIndex) => ({
             ...day,
@@ -322,62 +349,68 @@ export const useProgramStore = create<ProgramState>()(
 
         for (let i = 0; i < result.length; i++) {
           const p = result[i];
-          if (!p.name || !p.name.trim()) {
-            errors.push(`Programme #${i + 1} : nom manquant.`);
+          if (!isRecord(p)) {
+            errors.push(translateNow('import.programUnreadable', { index: i + 1 }));
+            skipped += 1;
+            continue;
+          }
+          const programName = readText(p.name);
+          if (!programName) {
+            errors.push(translateNow('import.programNameMissing', { index: i + 1 }));
             skipped += 1;
             continue;
           }
 
-          const days: ProgramDay[] = (p.days ?? []).map((d, di) => {
+          const days: ProgramDay[] = readRecords(p.days).map((d, di) => {
             const exercises: ProgramExercise[] = [];
 
-            for (const ex of d.exercises ?? []) {
+            for (const ex of readRecords(d.exercises)) {
+              const exerciseId = readText(ex.exerciseId);
+              const exerciseName = readText(ex.exerciseName);
               const catalogExercise =
-                (ex.exerciseId ? getCatalogExercise(ex.exerciseId) : undefined) ??
-                (ex.exerciseName ? findCatalogExerciseByName(ex.exerciseName) : undefined);
+                (exerciseId ? getCatalogExercise(exerciseId) : undefined) ??
+                (exerciseName ? findCatalogExerciseByName(exerciseName) : undefined);
 
               if (!catalogExercise) {
-                unknownExercises.add(ex.exerciseName ?? ex.exerciseId ?? `Exercice inconnu #${exercises.length + 1}`);
+                unknownExercises.add(
+                  exerciseName ??
+                    exerciseId ??
+                    translateNow('import.unknownExercise', { index: exercises.length + 1 })
+                );
                 skipped += 1;
                 continue;
               }
 
               const alternativeExerciseIds = new Set<string>();
-              const importedAlternativeIds = Array.isArray(ex.alternativeExerciseIds)
-                ? ex.alternativeExerciseIds
-                : [];
-              const importedAlternativeNames = Array.isArray(ex.alternativeExerciseNames)
-                ? ex.alternativeExerciseNames
-                : [];
 
-              for (const alternativeId of importedAlternativeIds) {
-                if (typeof alternativeId !== 'string') continue;
+              for (const alternativeId of readTexts(ex.alternativeExerciseIds)) {
                 const alternative = getCatalogExercise(alternativeId);
                 if (alternative && alternative.id !== catalogExercise.id) {
                   alternativeExerciseIds.add(alternative.id);
                 }
               }
 
-              for (const alternativeName of importedAlternativeNames) {
-                if (typeof alternativeName !== 'string') continue;
+              for (const alternativeName of readTexts(ex.alternativeExerciseNames)) {
                 const alternative = findCatalogExerciseByName(alternativeName);
                 if (alternative && alternative.id !== catalogExercise.id) {
                   alternativeExerciseIds.add(alternative.id);
                 }
               }
 
+              const catalogName = getCatalogExerciseName(catalogExercise.id, catalogExercise.name);
+              const { sets, invalid } = readImportedSets(ex.sets);
+              if (invalid) {
+                errors.push(translateNow('import.invalidSetValues', { name: catalogName }));
+              }
+
               exercises.push({
                 id: uid(),
                 exerciseId: catalogExercise.id,
-                exerciseName: getCatalogExerciseName(catalogExercise.id, catalogExercise.name),
+                exerciseName: catalogName,
                 ...(alternativeExerciseIds.size > 0
                   ? { alternativeExerciseIds: [...alternativeExerciseIds] }
                   : {}),
-                sets: (ex.sets ?? []).map((s) => ({
-                  reps: s.reps ?? 10,
-                  weight: s.weight ?? 0,
-                  restSeconds: s.restSeconds ?? 90,
-                })),
+                sets,
                 order: exercises.length,
               });
               importedExercises += 1;
@@ -385,7 +418,7 @@ export const useProgramStore = create<ProgramState>()(
 
             return {
               id: uid(),
-              name: d.name ?? `Jour ${di + 1}`,
+              name: readText(d.name) ?? translateNow('import.dayName', { index: di + 1 }),
               exercises,
               order: di,
             };
@@ -393,7 +426,7 @@ export const useProgramStore = create<ProgramState>()(
 
           imported.push({
             id: uid(),
-            name: p.name.trim(),
+            name: programName,
             days,
             // Tag d'équipement fourni par le téléchargement communautaire
             // (le manifeste connaît le profil, pas le JSON du programme).
@@ -422,19 +455,25 @@ export const useProgramStore = create<ProgramState>()(
       name: 'programs-store',
       storage: createJSONStorage(() => asyncStorageAdapter),
       merge: (persisted, current) => {
-        const saved = persisted as Partial<ProgramState>;
-        const programs = (saved.programs ?? []).map((program) => {
-          const legacy = (program as unknown as Record<string, unknown>).gymProfileId;
-          const equipmentProfileId = migrateGymProfileId(
-            typeof legacy === 'string' ? legacy : undefined
-          );
-          const { gymProfileId: _, ...rest } = program as unknown as Record<string, unknown>;
+        // Appele a CHAQUE demarrage. Ne doit ni lever (le store resterait vide, et
+        // la premiere ecriture effacerait les programmes), ni oublier un champ :
+        // `equipmentProfileId` etait recalcule depuis l'ancien champ, donc perdu
+        // au redemarrage, et `exercises` n'etait jamais restitue.
+        const saved = isRecord(persisted) ? persisted : {};
+        const programs = readRecords(saved.programs).map((program) => {
+          const { gymProfileId: legacy, ...rest } = program;
+          const kept = rest as unknown as Program;
           return {
-            ...(rest as unknown as Program),
-            equipmentProfileId,
+            ...kept,
+            equipmentProfileId:
+              kept.equipmentProfileId ??
+              migrateGymProfileId(typeof legacy === 'string' ? legacy : undefined),
           };
         });
-        return { ...current, programs };
+        const exercises = Array.isArray(saved.exercises)
+          ? (saved.exercises as Exercise[])
+          : current.exercises;
+        return { ...current, programs, exercises };
       },
     }
   )

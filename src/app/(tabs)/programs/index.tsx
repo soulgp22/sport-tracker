@@ -22,6 +22,7 @@ import {
   assertImportTextSize,
   getImportErrorMessage,
 } from '../../../lib/importLimits';
+import { localDayKey } from '../../../lib/dateKeys';
 
 export default function ProgramsScreen() {
   const c = useColors();
@@ -48,11 +49,15 @@ export default function ProgramsScreen() {
     } else if (result.errors.length > 0 || result.skipped > 0) {
       appAlert(
         t('dialog.importPartial'),
-        t('dialog.importPartialSummary', {
-          programs: result.importedPrograms,
-          exercises: result.importedExercises,
-          skipped: result.skipped,
-        })
+        [
+          t('dialog.importPartialSummary', {
+            programs: result.importedPrograms,
+            exercises: result.importedExercises,
+            skipped: result.skipped,
+          }),
+          // Les premières erreurs disent QUOI vérifier dans le programme importé.
+          ...result.errors.slice(0, 5),
+        ].join('\n')
       );
     } else {
       appAlert(
@@ -149,7 +154,7 @@ export default function ProgramsScreen() {
         null,
         2
       );
-      const filename = `sport-tracker-programmes-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `sport-tracker-programmes-${localDayKey(new Date())}.json`;
 
       if (Platform.OS === 'web') {
         const blob = new Blob([content], { type: 'application/json' });

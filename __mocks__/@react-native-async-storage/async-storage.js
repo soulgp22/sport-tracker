@@ -8,6 +8,13 @@ export default {
   removeItem: jest.fn(async (key) => {
     store.delete(key);
   }),
+  multiGet: jest.fn(async (keys) => keys.map((key) => [key, store.get(key) ?? null])),
+  multiSet: jest.fn(async (rows) => {
+    for (const [key, value] of rows) store.set(key, value);
+  }),
+  multiRemove: jest.fn(async (keys) => {
+    for (const key of keys) store.delete(key);
+  }),
   clear: jest.fn(async () => {
     store.clear();
   }),

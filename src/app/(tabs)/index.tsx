@@ -14,6 +14,7 @@ import {
   type GoalRingKind,
 } from '../../lib/dailyGoals';
 import { estimateActiveCaloriesFromSteps, resolveDailyEnergyExpenditure } from '../../lib/energyBalance';
+import { endOfLocalDay, startOfLocalDay } from '../../lib/dateKeys';
 import { calculateDailyTotals } from '../../lib/nutritionCalc';
 import {
   calculateConsistencyMetrics,
@@ -25,7 +26,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { useActiveSessionStore } from '../../store/activeSessionStore';
 import { useBodyWeightStore } from '../../store/bodyWeightStore';
 import { useDailyGoalsStore } from '../../store/dailyGoalsStore';
-import { useFoodDiaryStore } from '../../store/foodDiaryStore';
+import { selectEntriesByDay, useFoodDiaryStore } from '../../store/foodDiaryStore';
 import { useNutritionGoalsStore } from '../../store/nutritionGoalsStore';
 import { usePerformanceStore } from '../../store/performanceStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -36,14 +37,10 @@ import { useColors } from '../../theme/useColors';
 import { useHealthConnectFlow } from '../../hooks/useHealthConnectFlow';
 import { useHealthToday } from '../../hooks/useHealthToday';
 import { useTodaySessionKcal } from '../../hooks/useEnergyHistory';
+import { useTodayKey } from '../../hooks/useTodayKey';
 
 /** Durée de montée des compteurs de l'accueil, en millisecondes. */
 const ANIMATION_DURATION_MS = 900;
-
-/** Clé de date ISO du jour, alignée sur le journal alimentaire. */
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function formatHeaderDate(date: Date, locale: string) {
   try {
@@ -103,18 +100,20 @@ export default function HomeScreen() {
   const sessions = useSessionStore((s) => s.sessions);
   const active = useActiveSessionStore((s) => s.active);
 
-  const totals = useMemo(() => {
-    const key = todayKey();
-    return calculateDailyTotals(
-      entriesState.filter((entry) => entry.date.slice(0, 10) === key)
-    );
-  }, [entriesState]);
+  // Jour observé, et non relu au rendu : sinon l'accueil laissé ouvert garde la
+  // date et les calories de la veille (voir hooks/useTodayKey).
+  const today = useTodayKey();
+  const now = startOfLocalDay(today);
+  const totals = useMemo(
+    () => calculateDailyTotals(selectEntriesByDay(entriesState, today)),
+    [entriesState, today]
+  );
   const { healthData, loadHealthToday } = useHealthToday();
   // Un anneau « Connecter » lance la demande Health Connect, puis relit le jour.
   const { connect: connectHealth } = useHealthConnectFlow(loadHealthToday);
   const healthSteps = healthData.status === 'granted' ? healthData.steps : null;
 
-  const weightKg = getBodyweightForDate(weightEntries, new Date().toISOString());
+  const weightKg = getBodyweightForDate(weightEntries, endOfLocalDay(today).toISOString());
   const steps = healthSteps !== null && healthSteps > 0 ? healthSteps : null;
   const stepsCalories =
     steps !== null && weightKg !== undefined
@@ -144,8 +143,14 @@ export default function HomeScreen() {
   const healthGranted = healthData.status === 'granted';
   const goalActiveKcal = goalActiveKcalFrom(expenditure, healthGranted);
   const sessionsThisWeek = useMemo(
-    () => calculateConsistencyMetrics(sessions, weeklySessionGoal, monthlySessionGoal).thisWeek,
-    [sessions, weeklySessionGoal, monthlySessionGoal]
+    () =>
+      calculateConsistencyMetrics(
+        sessions,
+        weeklySessionGoal,
+        monthlySessionGoal,
+        startOfLocalDay(today)
+      ).thisWeek,
+    [sessions, weeklySessionGoal, monthlySessionGoal, today]
   );
   const dailyGoals = useMemo(
     () =>
@@ -192,7 +197,7 @@ export default function HomeScreen() {
       inputs: {
         targets: { stepsGoal, activeKcalGoal, weeklySessionGoal },
         sessionsThisWeek,
-        weekKey: weekStartKey(new Date()),
+        weekKey: weekStartKey(today),
         sessionKcalToday: todaySessionKcal,
         profile: { sex, weightKg, heightCm, ageYears: age, activityLevel },
       },
@@ -211,9 +216,9 @@ export default function HomeScreen() {
     heightCm,
     age,
     activityLevel,
+    today,
   ]);
 
-  const now = new Date();
   const dateLabel = formatHeaderDate(now, locale);
   const weekLabel = t('home.week', { week: isoWeekNumber(now) });
   const greeting = firstName ? t('home.greetingName', { name: firstName }) : t('home.greeting');

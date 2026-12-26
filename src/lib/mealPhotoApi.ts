@@ -115,4 +115,11 @@ export function buildTrainingUploadRequest(
   };
 }
 
-export const MEAL_SERVER_TIMEOUTS = { HEALTH_TIMEOUT_MS, ANALYSIS_TIMEOUT_MS };
+/** Valeurs /100 g d'un aliment inconnu : reponse texte, bien plus courte qu'une analyse de photo. */
+const FOOD_INFO_TIMEOUT_MS = 30_000;
+
+export const MEAL_SERVER_TIMEOUTS = {
+  HEALTH_TIMEOUT_MS,
+  ANALYSIS_TIMEOUT_MS,
+  FOOD_INFO_TIMEOUT_MS,
+};

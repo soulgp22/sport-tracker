@@ -3,11 +3,10 @@ import { AppState } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   cancelRestEndNotification,
-  dismissOngoingRestTimerNotification,
-  presentOngoingRestTimerNotification,
+  dismissRestOngoingNotification,
+  presentRestOngoingNotification,
   requestNotificationPermission,
   scheduleRestEndNotification,
-  updateOngoingRestTimerNotification,
 } from '../lib/restTimerNotifications';
 import { getRemainingRestSeconds, useActiveSessionStore } from '../store/activeSessionStore';
 
@@ -39,9 +38,6 @@ export function useRestTimer() {
 
   useEffect(() => {
     if (restTimerActive) {
-      const initialSeconds = getRemainingRestSeconds(useActiveSessionStore.getState().active);
-      void presentOngoingRestTimerNotification(initialSeconds);
-
       intervalRef.current = setInterval(() => {
         const seconds = getRemainingRestSeconds(useActiveSessionStore.getState().active);
         if (seconds <= 3 && lastHapticSecondRef.current !== seconds) {
@@ -49,11 +45,10 @@ export function useRestTimer() {
           void playRestHaptic(seconds);
         }
         syncRestTimer();
-        void updateOngoingRestTimerNotification(seconds);
       }, 1000);
     } else {
       lastHapticSecondRef.current = null;
-      void dismissOngoingRestTimerNotification();
+      void dismissRestOngoingNotification();
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -85,11 +80,18 @@ export function useRestTimer() {
 
     let cancelled = false;
     void (async () => {
+      // La permission d'abord : sans elle, rien ne s'affiche.
       const granted = await requestNotificationPermission();
       if (granted && !cancelled) {
+        await presentRestOngoingNotification(fireDate);
         const notificationId = await scheduleRestEndNotification(fireDate);
         if (cancelled || notificationGenerationRef.current !== generation) {
-          await cancelRestEndNotification(notificationId);
+          // Repos passe ou prolonge pendant l'envoi. S'il est prolonge, le rendu
+          // suivant a deja reprogramme sous le meme identifiant : ne rien annuler.
+          if (!useActiveSessionStore.getState().active?.restTimerActive) {
+            await cancelRestEndNotification(notificationId);
+            await dismissRestOngoingNotification();
+          }
         } else {
           scheduledNotificationIdRef.current = notificationId;
         }

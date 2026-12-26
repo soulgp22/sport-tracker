@@ -7,6 +7,7 @@ import {
   COMMUNITY_MANIFEST_URL,
 } from '../constants/community';
 import { assertImportTextSize, MAX_IMPORT_FILE_BYTES } from '../lib/importLimits';
+import { withTimeout } from '../lib/withTimeout';
 import type { CatalogExercise, ImportResult } from '../types';
 import type { ImportFoodsResult } from './foodStore';
 import { useFoodStore } from './foodStore';
@@ -101,6 +102,8 @@ const DOWNLOAD_ERROR_MESSAGE = 'community.programDownloadFailed';
 const MAX_COMMUNITY_PROGRAMS = 200;
 const MAX_COMMUNITY_FOOD_DATABASES = 100;
 const MAX_COMMUNITY_EXERCISE_PACKS = 20;
+/** Large : une base d'aliments pese plusieurs Mo, telechargee parfois en 3G. */
+const COMMUNITY_TIMEOUT_MS = 30_000;
 const SAFE_COMMUNITY_FILE_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(json|csv)$/i;
 
 function normalizeLevel(raw: unknown): CommunityProgramLevel {
@@ -466,19 +469,21 @@ function parseManifest(text: string): CommunityManifest {
   };
 }
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Requête refusée (${response.status}).`);
-  }
+  return withTimeout(COMMUNITY_TIMEOUT_MS, async (signal) => {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      throw new Error(`Requête refusée (${response.status}).`);
+    }
 
-  const contentLength = Number(response.headers?.get?.('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_FILE_BYTES) {
-    throw new Error('Réponse communautaire trop volumineuse.');
-  }
+    const contentLength = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_FILE_BYTES) {
+      throw new Error('Réponse communautaire trop volumineuse.');
+    }
 
-  const text = await response.text();
-  assertImportTextSize(text);
-  return text;
+    const text = await response.text();
+    assertImportTextSize(text);
+    return text;
+  });
 }
 
 async function readCachedManifest(): Promise<CommunityManifest | null> {

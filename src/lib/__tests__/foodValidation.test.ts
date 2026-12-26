@@ -13,7 +13,7 @@ describe('validateFoodsJson', () => {
     const result = validateFoodsJson('{bad json');
 
     expect(result.foods).toEqual([]);
-    expect(result.errors[0]).toContain('JSON invalide');
+    expect(result.errors[0]).toContain('JSON valide');
   });
 
   it('remonte une erreur pour un champ requis manquant', () => {

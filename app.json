@@ -2,7 +2,7 @@
   "expo": {
     "name": "Platelift",
     "slug": "sport-tracker",
-    "version": "1.41.0",
+    "version": "1.41.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sport-tracker",
@@ -22,7 +22,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 64,
+      "versionCode": 65,
       "permissions": [
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
         "android.permission.health.READ_TOTAL_CALORIES_BURNED",
@@ -83,6 +83,7 @@
       ],
       "./plugins/withHealthConnect.js",
       "./plugins/withCleanDomBundle.js",
+      "./plugins/withAsyncStorageSize.js",
       [
         "expo-image-picker",
         {

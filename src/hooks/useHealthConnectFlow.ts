@@ -56,14 +56,19 @@ export function useHealthConnectFlow(onGranted?: () => void | Promise<void>) {
         return false;
       }
       if (result.error) {
-        appAlert(hct(t, 'nutrition.healthConnect.errorTitle'), result.error);
+        // Un texte traduit d'abord ; le message du SDK reste dessous, c'est lui qui
+        // permet de diagnostiquer un telephone a distance.
+        appAlert(
+          hct(t, 'nutrition.healthConnect.errorTitle'),
+          `${hct(t, 'nutrition.healthConnect.errorMessage')}\n\n${result.error}`
+        );
         return false;
       }
       appAlert(
         hct(t, 'nutrition.healthConnect.deniedTitle'),
         result.instantDenial
           ? hct(t, 'nutrition.healthConnect.sideloadedMessage')
-          : `${hct(t, 'nutrition.healthConnect.deniedMessage')}\n\n(détail : statut=${result.status})`,
+          : hct(t, 'nutrition.healthConnect.deniedMessage'),
         [
           { text: hct(t, 'nutrition.healthConnect.later'), style: 'cancel' },
           {

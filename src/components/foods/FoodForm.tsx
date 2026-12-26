@@ -11,7 +11,9 @@ import { Button } from '../ui/Button';
 import { TextInput } from '../ui/TextInput';
 import { CategoryChips } from './CategoryChips';
 import type { Food, FoodNutrition, FoodUnit } from '../../types';
+import { foodUnitLabel } from '../../constants/foodUnits';
 import { useTranslation } from '../../i18n/useTranslation';
+import { parseDecimalInput } from '../../lib/parseNumberInput';
 
 export interface FoodFormValues {
   name: string;
@@ -51,43 +53,12 @@ function numberToInput(value: number | undefined) {
   return String(value).replace('.', ',');
 }
 
-function parseNumberInput(value: string) {
-  const normalized = value.trim().replace(',', '.');
-  if (!normalized) return null;
-
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function labelForNumberField(
-  field: (typeof requiredNumberFields)[number] | (typeof optionalNumberFields)[number],
-  t: (key: string, vars?: Record<string, string | number>) => string
-) {
-  switch (field) {
-    case 'calories':
-      return t('nutrition.form.calories');
-    case 'protein':
-      return t('nutrition.form.protein');
-    case 'carbs':
-      return t('nutrition.form.carbs');
-    case 'fat':
-      return t('nutrition.form.fat');
-    case 'fiber':
-      return t('nutrition.form.fiber');
-    case 'sugar':
-      return t('nutrition.form.sugar');
-    case 'salt':
-      return t('nutrition.form.salt');
-  }
-}
-
 function nutritionTitle(
   unit: FoodUnit,
   t: (key: string, vars?: Record<string, string | number>) => string
 ) {
   if (unit === 'g' || unit === 'ml') return t('nutrition.form.per100', { unit });
-  if (unit === 'unité') return t('nutrition.form.perUnit', { unit: 'unité' });
-  return t('nutrition.form.perUnit', { unit: 'portion' });
+  return t('nutrition.form.perUnit', { unit: foodUnitLabel(unit, t) });
 }
 
 export function FoodForm({ initialFood, initialName, categories, submitLabel, onSubmit }: FoodFormProps) {
@@ -128,30 +99,24 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
     const nutrition: Partial<FoodNutrition> = {};
 
     if (!name.trim()) {
-      nextErrors.name = 'Le nom est requis.';
+      nextErrors.name = t('nutrition.form.required');
     }
 
     if (!category.trim()) {
-      nextErrors.category = 'La catégorie est requise.';
+      nextErrors.category = t('nutrition.form.required');
     }
 
     requiredNumberFields.forEach((field) => {
       const value = numberValues[field].trim();
-      const label = labelForNumberField(field, t);
 
       if (!value) {
-        nextErrors[field] = `${label} est requis.`;
+        nextErrors[field] = t('nutrition.form.required');
         return;
       }
 
-      const parsed = parseNumberInput(value);
+      const parsed = parseDecimalInput(value);
       if (parsed === null) {
-        nextErrors[field] = `${label} doit être un nombre.`;
-        return;
-      }
-
-      if (parsed < 0) {
-        nextErrors[field] = `${label} doit être supérieur ou égal à 0.`;
+        nextErrors[field] = t('common.invalidNumber');
         return;
       }
 
@@ -162,15 +127,9 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
       const value = numberValues[field].trim();
       if (!value) return;
 
-      const label = labelForNumberField(field, t);
-      const parsed = parseNumberInput(value);
+      const parsed = parseDecimalInput(value);
       if (parsed === null) {
-        nextErrors[field] = `${label} doit être un nombre.`;
-        return;
-      }
-
-      if (parsed < 0) {
-        nextErrors[field] = `${label} doit être supérieur ou égal à 0.`;
+        nextErrors[field] = t('common.invalidNumber');
         return;
       }
 
@@ -182,12 +141,9 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
     if (showUnitWeight) {
       const value = numberValues.unitWeightGrams.trim();
       if (value) {
-        const label = t('nutrition.form.unitWeight');
-        const parsed = parseNumberInput(value);
-        if (parsed === null) {
-          nextErrors.unitWeightGrams = `${label} doit être un nombre.`;
-        } else if (parsed <= 0) {
-          nextErrors.unitWeightGrams = `${label} doit être supérieur à 0.`;
+        const parsed = parseDecimalInput(value);
+        if (parsed === null || parsed <= 0) {
+          nextErrors.unitWeightGrams = t('common.invalidNumber');
         } else {
           unitWeightGrams = parsed;
         }
@@ -228,8 +184,8 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
         keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <TextInput
-            label="Nom"
-            placeholder="Ex : Yaourt grec 0%"
+            label={t('nutrition.form.name')}
+            placeholder={t('nutrition.form.namePlaceholder')}
             value={name}
             onChangeText={(value) => {
               setName(value);
@@ -243,7 +199,7 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
           <View style={styles.categoryBlock}>
             <TextInput
               label={t('nutrition.form.category')}
-              placeholder="Ex : Produits laitiers"
+              placeholder={t('nutrition.form.categoryPlaceholder')}
               value={category}
               onChangeText={(value) => {
                 setCategory(value);
@@ -277,9 +233,11 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
                     key={item}
                     style={[styles.unitChip, selected && styles.unitChipSelected]}
                     onPress={() => setUnit(item)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     activeOpacity={0.75}>
                     <Text style={[styles.unitText, selected && styles.unitTextSelected]}>
-                      {item}
+                      {foodUnitLabel(item, t)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -292,7 +250,7 @@ export function FoodForm({ initialFood, initialName, categories, submitLabel, on
           <Text style={styles.sectionTitle}>{nutritionTitle(unit, t)}</Text>
 
           <TextInput
-            label="Calories"
+            label={t('nutrition.form.calories')}
             value={numberValues.calories}
             onChangeText={(value) => setNumberValue('calories', value)}
             error={errors.calories}

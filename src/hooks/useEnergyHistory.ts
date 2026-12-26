@@ -17,6 +17,7 @@ import { eachDayKey, localDayKey, startOfLocalDay } from '../lib/dateKeys';
 import { useBodyWeightStore } from '../store/bodyWeightStore';
 import { usePerformanceStore } from '../store/performanceStore';
 import { useSessionStore } from '../store/sessionStore';
+import { useTodayKey } from './useTodayKey';
 
 /**
  * Fenetre lue dans Health Connect. Au-dela, Health Connect ne renvoie de toute
@@ -33,9 +34,10 @@ export type HealthHistoryStatus = 'loading' | 'unavailable' | 'needsPermission' 
 export function useTodaySessionKcal(): number {
   const sessions = useSessionStore((s) => s.sessions);
   const weightEntries = useBodyWeightStore((s) => s.entries);
+  const today = useTodayKey();
   return useMemo(
-    () => sessionCaloriesByDay(sessions, weightEntries).get(localDayKey(new Date())) ?? 0,
-    [sessions, weightEntries]
+    () => sessionCaloriesByDay(sessions, weightEntries).get(today) ?? 0,
+    [sessions, weightEntries, today]
   );
 }
 
@@ -78,8 +80,9 @@ export function useEnergyHistory() {
     }, [loadHealth])
   );
 
+  const todayKey = useTodayKey();
   const daily = useMemo<DailyHistoryEntry[]>(() => {
-    const today = new Date();
+    const today = startOfLocalDay(todayKey);
     const oldest = new Date(today);
     oldest.setDate(oldest.getDate() - MAX_HISTORY_DAYS);
 
@@ -93,7 +96,7 @@ export function useEnergyHistory() {
       weightEntries,
       profile: { sex, heightCm, ageYears, activityLevel },
     });
-  }, [sessions, weightEntries, health, sex, heightCm, ageYears, activityLevel]);
+  }, [sessions, weightEntries, health, sex, heightCm, ageYears, activityLevel, todayKey]);
 
   // `loadHealth` est expose pour relire l'historique juste apres une connexion
   // Health Connect accordee depuis l'ecran Stats, sans attendre un refocus.

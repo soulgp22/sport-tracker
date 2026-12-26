@@ -18,6 +18,11 @@
 | `src/lib/foodValidation.ts` | validation d'un aliment importé | non |
 | `src/lib/restTimerNotifications.ts` | notifications du minuteur de repos | non |
 | `src/lib/dailyGoals.ts` | progression vers les objectifs du jour (pas, séances, dépense), partagée accueil + widget | non |
+| `src/lib/dateKeys.ts` | jour, mois et semaine en heure locale ; `storedDayKey` pour toute date enregistrée | non |
+| `src/lib/parseNumberInput.ts` | saisie « 62,5 » ou « 62.5 », `null` si illisible | non |
+| `src/lib/withTimeout.ts` | délai maximal sur une requête, lecture du corps comprise | non |
+| `src/storage/storageAdapter.ts` | stockage des stores Zustand, sans limite de 2 Mo | non |
+| `src/i18n/translateNow.ts` | texte traduit hors composant (notification, erreur d'import) | non |
 | `src/lib/widgets/dailyGoalsWidgetSnapshot.ts` | instantané app → widget Android (AsyncStorage, expiration au jour local) | non |
 
 Tous sont **testables sans interface** : c'est la cible pour toute nouvelle
@@ -116,6 +121,7 @@ modifier durablement `android/`, qui est gitignoré et régénéré.
 |---|---|
 | `withHealthConnect.js` | délégué de permissions + point d'entrée Android 14+ |
 | `withCleanDomBundle.js` | vide `www.bundle` avant chaque bundling |
+| `withAsyncStorageSize.js` | base AsyncStorage de 50 Mo au lieu de 6 |
 | `react-native-android-widget` (tiers, `app.json`) | récepteur du widget `DailyGoals`, polices copiées dans `assets/fonts` natifs |
 
 **Modèle à suivre** : commentaire d'en-tête expliquant le *pourquoi*, marqueur
@@ -135,7 +141,9 @@ l'inventaire à jour.
 | Recherche par sous-chaîne normalisée | `sqlite3` + **FTS5** (dans la stdlib Python) | FTS5 est objectivement supérieur — classement par pertinence, tolérance orthographique. Pour 873 entrées et une réponse sous la milliseconde, le filtre linéaire est proportionné. **À basculer sur FTS5** dès qu'on voudra du classement par pertinence, plutôt que de complexifier le filtre. |
 | `estimateActiveCaloriesFromSteps` | — | Règle métier, pas une capacité technique. Aucune bibliothèque ne connaît le rapport pas/poids voulu. |
 | `ensureInitialized` mémoïsé | — | Motif de trois lignes. Une dépendance serait disproportionnée. |
-| Plugins `withHealthConnect` / `withCleanDomBundle` | — | Aucune alternative : seuls les config plugins Expo survivent au `prebuild`. |
+| Découpage des grandes valeurs dans `storageAdapter` | `expo-sqlite` | Une vraie base serait mieux à terme, mais elle impose de migrer les données de tous les utilisateurs pour un cas encore rare. |
+| Vérification des sauvegardes et des imports | `zod` | Une dépendance de plus pour trois structures. |
+| Plugins `withHealthConnect` / `withCleanDomBundle` / `withAsyncStorageSize` | — | Aucune alternative : seuls les config plugins Expo survivent au `prebuild`. |
 
 **Leçon.** Ces choix se défendent, mais aucun n'avait été **justifié au moment
 de l'écrire** — ils venaient du mimétisme avec le code existant. Chercher
@@ -496,6 +504,20 @@ traduite) ; les seuils de contraste sont imposés par `identite.test.ts`.
 Ajouter une police = ses familles dans `src/theme/fontFiles.ts` (`FONT_FILES`,
 chargé par `useFonts` au démarrage) puis une entrée `FONT_THEMES`. Couleurs :
 `useColors()` ; police active : `fonts.*`, posée par `themeStore.setFont`.
+
+---
+
+## Écrans vivants et recherche (2026-12-26)
+
+- `useTodayKey()` : le jour local, mis à jour à minuit et au retour au premier
+  plan. Jamais `new Date()` dans un rendu pour connaître le jour.
+- Fonctions pures à appeler dans un `useMemo` sur la liste observée :
+  `selectEntriesByDay`, `mergeFoodSearch`, `findFoodById`, `listFoodCategories`,
+  `mergeExerciseSearch`. Les getters de store sont réservés aux gestionnaires.
+- `useDebouncedSearch(query, search)` puis `<SearchStatus>` : attente entre deux
+  frappes, bandeau « hors ligne » avec « Réessayer », résultats locaux conservés.
+- `foodUnitLabel(unit, t)` : unité traduite. `scaleNutrition(...)` : nutrition
+  d'une entrée ramenée à une autre quantité, sans l'aliment d'origine.
 
 ---
 

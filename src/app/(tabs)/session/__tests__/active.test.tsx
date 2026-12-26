@@ -61,6 +61,30 @@ jest.mock('../../../../components/exercises/ExerciseDetailView', () => ({
   ExerciseDetailView: () => null,
 }));
 
+// Plein ecran anime (reanimated + SVG) : seul compte ici le fait qu'un repos est
+// lance, lu dans le store.
+jest.mock('../../../../components/session/RestTimerModal', () => ({
+  RestTimerModal: () => null,
+}));
+
+/** Meme seance, serie unique deja validee : il y a quelque chose a enregistrer. */
+function makeLoggedSession(): ActiveSession {
+  const session = makeActiveSession();
+  session.exercises[0].sets[0].completed = true;
+  return session;
+}
+
+/** Deux series a faire : le repos se lance entre les deux. */
+function makeTwoSetSession(restSeconds = 90): ActiveSession {
+  const session = makeActiveSession();
+  const [set] = session.exercises[0].sets;
+  session.exercises[0].sets = [
+    { ...set, targetRestSeconds: restSeconds },
+    { ...set, targetRestSeconds: restSeconds },
+  ];
+  return session;
+}
+
 function makeActiveSession(): ActiveSession {
   return {
     id: 's1',
@@ -145,7 +169,7 @@ beforeEach(() => {
 
 describe('ActiveSessionScreen — fin de séance', () => {
   it('remplace vers l’écran Stats (onglet Séances) et ne redirige jamais vers session', () => {
-    useActiveSessionStore.setState({ active: makeActiveSession() });
+    useActiveSessionStore.setState({ active: makeLoggedSession() });
 
     render(<ActiveSessionScreen />);
 
@@ -170,6 +194,60 @@ describe('ActiveSessionScreen — fin de séance', () => {
   });
 });
 
+describe('ActiveSessionScreen — saisie et sorties', () => {
+  const firstSet = () => useActiveSessionStore.getState().active!.exercises[0].sets[0];
+
+  it('enregistre 62,5 kg tape avec une virgule', () => {
+    useActiveSessionStore.setState({ active: makeTwoSetSession() });
+    render(<ActiveSessionScreen />);
+
+    fireEvent.changeText(screen.getByDisplayValue('60'), '62,5');
+    fireEvent.press(screen.getByText('Logger'));
+
+    expect([firstSet().completed, firstSet().actualWeight]).toEqual([true, 62.5]);
+    expect(useActiveSessionStore.getState().active!.restTimerActive).toBe(true);
+  });
+
+  it('refuse un champ vide au lieu d’enregistrer 0', () => {
+    useActiveSessionStore.setState({ active: makeTwoSetSession() });
+    render(<ActiveSessionScreen />);
+
+    fireEvent.changeText(screen.getByDisplayValue('60'), '');
+    expect(screen.queryByText('Nombre invalide')).toBeNull();
+    fireEvent.press(screen.getByText('Logger'));
+
+    expect(firstSet().completed).toBe(false);
+    expect(screen.getByText('Nombre invalide')).toBeTruthy();
+  });
+
+  it('ne lance pas de repos quand le programme demande 0 s', () => {
+    useActiveSessionStore.setState({ active: makeTwoSetSession(0) });
+    render(<ActiveSessionScreen />);
+    fireEvent.press(screen.getByText('Logger'));
+
+    expect(firstSet().completed).toBe(true);
+    expect(useActiveSessionStore.getState().active!.restTimerActive).toBe(false);
+  });
+
+  it('propose d’abandonner quand aucune serie n’est faite, sans rien enregistrer', () => {
+    useActiveSessionStore.setState({ active: makeActiveSession() });
+    render(<ActiveSessionScreen />);
+    confirmFinish();
+
+    expect((appAlert as unknown as jest.Mock).mock.calls[0][0]).toBe('Abandonner ?');
+    expect(useSessionStore.getState().sessions).toEqual([]);
+    expect(useActiveSessionStore.getState().active).toBeNull();
+  });
+
+  it('sort d’une seance sans aucune serie au lieu d’afficher un ecran vide', () => {
+    useActiveSessionStore.setState({ active: { ...makeActiveSession(), exercises: [] } });
+    render(<ActiveSessionScreen />);
+
+    expect(useActiveSessionStore.getState().active).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/session');
+  });
+});
+
 describe('ActiveSessionScreen — demande d’avis Google Play', () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -178,7 +256,7 @@ describe('ActiveSessionScreen — demande d’avis Google Play', () => {
   it('propose l’avis après l’affichage de Stats, avec le nombre de séances terminées', () => {
     jest.useFakeTimers();
     useSessionStore.setState({ sessions: [makePastSession('old-1'), makePastSession('old-2')] });
-    useActiveSessionStore.setState({ active: makeActiveSession() });
+    useActiveSessionStore.setState({ active: makeLoggedSession() });
 
     render(<ActiveSessionScreen />);
     confirmFinish();
@@ -200,7 +278,7 @@ describe('ActiveSessionScreen — demande d’avis Google Play', () => {
 
   it('ne demande rien quand on continue la séance', () => {
     jest.useFakeTimers();
-    useActiveSessionStore.setState({ active: makeActiveSession() });
+    useActiveSessionStore.setState({ active: makeLoggedSession() });
 
     render(<ActiveSessionScreen />);
     fireEvent.press(screen.getByText('Terminer'));

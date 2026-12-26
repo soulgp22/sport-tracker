@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
 
+import { useTranslation } from '../../i18n/useTranslation';
 import { useColors } from '../../theme/useColors';
 import { fonts } from '../../theme/fonts';
 import { spacing } from '../../theme/tokens';
@@ -20,13 +21,14 @@ interface CalorieTrendChartProps {
 
 export function CalorieTrendChart({ points, goal }: CalorieTrendChartProps) {
   const c = useColors();
+  const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const hasData = points.length > 0 && points.some((point) => point.calories > 0);
 
   if (!hasData) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyText}>Pas encore de données</Text>
+        <Text style={styles.emptyText}>{t('common.noData')}</Text>
       </View>
     );
   }
@@ -42,7 +44,7 @@ export function CalorieTrendChart({ points, goal }: CalorieTrendChartProps) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Calories consommées</Text>
+      <Text style={styles.title}>{t('nutrition.trendTitle')}</Text>
       <LineChart
         data={chartData}
         height={180}

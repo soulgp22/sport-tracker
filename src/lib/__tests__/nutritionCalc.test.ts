@@ -9,6 +9,7 @@ import {
   getCalorieTrend,
   macroStatusColor,
   resolveQuantityInGrams,
+  scaleNutrition,
 } from '../nutritionCalc';
 
 const rizCuit: Food = {
@@ -181,5 +182,22 @@ describe('nutritionCalc', () => {
     expect(macroStatusColor(80)).toBe(colors.success);
     expect(macroStatusColor(95)).toBe(colors.secondary);
     expect(macroStatusColor(101)).toBe(colors.danger);
+  });
+});
+
+describe('scaleNutrition', () => {
+  const nutrition = { calories: 200, protein: 10, carbs: 20, fat: 5 };
+
+  it('recalcule une entrée dont l’aliment n’est plus sur le téléphone', () => {
+    expect(scaleNutrition(nutrition, 100, 150)).toEqual({
+      calories: 300,
+      protein: 15,
+      carbs: 30,
+      fat: 7.5,
+    });
+  });
+
+  it('renonce quand l’ancienne quantité vaut 0', () => {
+    expect(scaleNutrition(nutrition, 0, 150)).toBeNull();
   });
 });

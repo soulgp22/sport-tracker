@@ -12,7 +12,12 @@ import { fonts } from '../../../theme/fonts';
 import { spacing } from '../../../theme/tokens';
 import { normalizeRouteParam } from '../../../lib/routeParamNormalizer';
 
-import { normalizeFoodName, useFoodStore } from '../../../store/foodStore';
+import {
+  listFoodCategories,
+  listFoods,
+  normalizeFoodName,
+  useFoodStore,
+} from '../../../store/foodStore';
 import type { Food } from '../../../types';
 
 function buildUniqueFoodId(name: string, foods: Food[]) {
@@ -37,12 +42,10 @@ export default function NewFoodScreen() {
   const { name: rawName } = useLocalSearchParams<{ name?: string }>();
   const prefilledName = normalizeRouteParam(rawName);
   const addCustomFood = useFoodStore((s) => s.addCustomFood);
-  const getAllFoods = useFoodStore((s) => s.getAllFoods);
-  const getCategories = useFoodStore((s) => s.getCategories);
   const customFoods = useFoodStore((s) => s.customFoods);
 
-  const allFoods = useMemo(() => getAllFoods(), [customFoods, getAllFoods]);
-  const categories = useMemo(() => getCategories(), [customFoods, getCategories]);
+  const allFoods = useMemo(() => listFoods(customFoods), [customFoods]);
+  const categories = useMemo(() => listFoodCategories(customFoods), [customFoods]);
 
   const handleSubmit = (values: FoodFormValues) => {
     const food: Food = {
@@ -61,7 +64,11 @@ export default function NewFoodScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('foods.newFood')}</Text>
@@ -71,7 +78,7 @@ export default function NewFoodScreen() {
       <FoodForm
         categories={categories}
         initialName={prefilledName}
-        submitLabel="Créer l'aliment"
+        submitLabel={t('foods.createFood')}
         onSubmit={handleSubmit}
       />
     </SafeAreaView>

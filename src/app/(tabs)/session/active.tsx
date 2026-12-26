@@ -12,7 +12,11 @@ import { useRouter, useNavigation } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { useActiveSessionStore } from '../../../store/activeSessionStore';
+import {
+  getRestAfterSet,
+  hasStartableExercise,
+  useActiveSessionStore,
+} from '../../../store/activeSessionStore';
 import { useRestTimer } from '../../../hooks/useRestTimer';
 import { RestTimerModal } from '../../../components/session/RestTimerModal';
 import { ExerciseDetailView } from '../../../components/exercises/ExerciseDetailView';
@@ -34,6 +38,7 @@ import { makeShadows, radius, spacing } from '../../../theme/tokens';
 import { type ThemeColors } from '../../../theme/palettes';
 import { keyboardAvoidingBehavior, keyboardVerticalOffset } from '../../../constants/keyboard';
 import { getRelatedExerciseIds } from '../../../lib/exerciseRelations';
+import { parseDecimalInput, parseIntegerInput } from '../../../lib/parseNumberInput';
 import {
   buildPerformanceNotificationInsight,
   schedulePerformanceNotification,
@@ -70,20 +75,31 @@ function SessionLogBar({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(c), [c]);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [reps, setReps] = useState(() =>
     String(loggedSet.completed ? loggedSet.actualReps : loggedSet.targetReps)
   );
   const [weight, setWeight] = useState(() =>
     String(loggedSet.completed ? loggedSet.actualWeight : loggedSet.targetWeight)
   );
+  // Erreurs montrees apres un appui seulement : un champ qu'on vide pour
+  // retaper une valeur n'est pas encore une erreur.
+  const [showErrors, setShowErrors] = useState(false);
+  const parsedReps = parseIntegerInput(reps);
+  const parsedWeight = parseDecimalInput(weight);
   const catalogExercise = useExerciseCatalogStore((s) => s.getById(exercise.exerciseId));
   const exerciseName = catalogExercise
-    ? getExerciseDisplayName(catalogExercise)
+    ? getExerciseDisplayName(catalogExercise, language)
     : exercise.exerciseName;
 
   const handleSubmit = () => {
-    onSubmit(parseInt(reps, 10) || 0, parseFloat(weight) || 0);
+    // Champ vide ou illisible : on le signale au lieu d'enregistrer 0.
+    if (parsedReps === null || parsedWeight === null) {
+      setShowErrors(true);
+      return;
+    }
+    setShowErrors(false);
+    onSubmit(parsedReps, parsedWeight);
   };
 
   return (
@@ -104,9 +120,10 @@ function SessionLogBar({
           <TextInput
             value={reps}
             onChangeText={setReps}
-            keyboardType="numeric"
+            accessibilityLabel={t('session.reps')}
+            keyboardType="number-pad"
             selectTextOnFocus
-            style={styles.logInput}
+            style={[styles.logInput, showErrors && parsedReps === null && styles.logInputInvalid]}
           />
         </View>
         <View style={styles.logField}>
@@ -114,9 +131,10 @@ function SessionLogBar({
           <TextInput
             value={weight}
             onChangeText={setWeight}
+            accessibilityLabel={t('progress.weightPlaceholder')}
             keyboardType="decimal-pad"
             selectTextOnFocus
-            style={styles.logInput}
+            style={[styles.logInput, showErrors && parsedWeight === null && styles.logInputInvalid]}
           />
         </View>
         <Button
@@ -125,6 +143,12 @@ function SessionLogBar({
           style={styles.logBtn}
         />
       </View>
+      {/* Sous la rangee, et non sous le champ : les deux saisies et le bouton restent alignes. */}
+      {showErrors && (parsedReps === null || parsedWeight === null) ? (
+        <Text style={styles.logError} accessibilityLiveRegion="polite">
+          {t('common.invalidNumber')}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -132,7 +156,7 @@ function SessionLogBar({
 export default function ActiveSessionScreen() {
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
   const navigation = useNavigation();
   const leavingRef = useRef(false);
@@ -147,6 +171,7 @@ export default function ActiveSessionScreen() {
   const active = useActiveSessionStore((s) => s.active);
   const logSet = useActiveSessionStore((s) => s.logSet);
   const setRestTimer = useActiveSessionStore((s) => s.setRestTimer);
+  const clearRestTimer = useActiveSessionStore((s) => s.clearRestTimer);
   const setActivePointer = useActiveSessionStore((s) => s.setActivePointer);
   const swapExercise = useActiveSessionStore((s) => s.swapExercise);
   const restTimerActive = useActiveSessionStore((s) => s.active?.restTimerActive ?? false);
@@ -175,7 +200,7 @@ export default function ActiveSessionScreen() {
   const restExerciseCatalog = currentEx ? getCatalogExercise(currentEx.exerciseId) : undefined;
   const restExerciseName = restSet && currentEx
     ? restExerciseCatalog
-      ? getExerciseDisplayName(restExerciseCatalog)
+      ? getExerciseDisplayName(restExerciseCatalog, language)
       : currentEx.exerciseName
     : undefined;
   const previousSet = active?.exercises
@@ -194,6 +219,16 @@ export default function ActiveSessionScreen() {
   useEffect(() => {
     if (!active && !leavingRef.current) router.replace('/(tabs)/session');
   }, [active, router]);
+
+  // Filet de securite : une seance sans aucune serie n'a rien a afficher et
+  // bloquait l'utilisateur sur un ecran vide, sans bouton pour en sortir.
+  const isEmptySession = active !== null && !hasStartableExercise(active);
+  useEffect(() => {
+    if (!isEmptySession) return;
+    leavingRef.current = true;
+    cancelSession();
+    router.replace('/(tabs)/session');
+  }, [isEmptySession, cancelSession, router]);
 
   // Chrono
   useEffect(() => {
@@ -215,10 +250,10 @@ export default function ActiveSessionScreen() {
     ? getCatalogExercise(currentEx.exerciseId)
     : undefined;
   const currentExerciseName = currentCatalogExercise
-    ? getExerciseDisplayName(currentCatalogExercise)
+    ? getExerciseDisplayName(currentCatalogExercise, language)
     : currentEx.exerciseName;
   const currentExerciseMeta = currentCatalogExercise
-    ? `${translateMuscle(currentCatalogExercise.target)} · ${translateEquipment(currentCatalogExercise.equipment)}`
+    ? `${translateMuscle(currentCatalogExercise.target, language)} · ${translateEquipment(currentCatalogExercise.equipment, language)}`
     : undefined;
 
   const selectExercise = (ei: number) => {
@@ -228,12 +263,19 @@ export default function ActiveSessionScreen() {
   };
 
   const handleLogSet = (actualReps: number, actualWeight: number) => {
-    const restSecs = currentSet.targetRestSeconds || 90;
+    const alreadyDone = currentSet.completed;
+    const restSeconds = getRestAfterSet(active, exIdx, setIdx);
     logSet(exIdx, setIdx, actualReps, actualWeight);
-    setRestTimer(restSecs);
+    if (restSeconds > 0) setRestTimer(restSeconds);
+    else if (!alreadyDone) clearRestTimer();
   };
 
   const handleFinish = () => {
+    // Aucune serie validee : il n'y a rien a enregistrer, seulement a abandonner.
+    if (completedSets === 0) {
+      handleCancel();
+      return;
+    }
     appAlert(t('session.finishTitle'), t('session.finishMessage'), [
       { text: t('session.continue'), style: 'cancel' },
       {
@@ -336,10 +378,18 @@ export default function ActiveSessionScreen() {
             </Text>
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity onPress={handleCancel} hitSlop={8} style={styles.headerBtn}>
+            <TouchableOpacity
+              onPress={handleCancel}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('session.cancelSessionTitle')}
+              style={styles.headerBtn}>
               <Ionicons name="close" size={22} color={c.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleFinish} style={styles.finishButton}>
+            <TouchableOpacity
+              onPress={handleFinish}
+              accessibilityRole="button"
+              style={styles.finishButton}>
               <Text style={styles.finishButtonLabel}>{t('session.finishButton')}</Text>
             </TouchableOpacity>
           </View>
@@ -385,7 +435,7 @@ export default function ActiveSessionScreen() {
           {active.exercises.map((ex, ei) => {
             const catalogExercise = getCatalogExercise(ex.exerciseId);
             const exerciseName = catalogExercise
-              ? getExerciseDisplayName(catalogExercise)
+              ? getExerciseDisplayName(catalogExercise, language)
               : ex.exerciseName;
             const exDone = ex.sets.every((s) => s.completed);
             const isCurrentEx = ei === exIdx;
@@ -410,19 +460,25 @@ export default function ActiveSessionScreen() {
                     {exerciseName || t('session.exerciseFallback', { index: ei + 1 })}
                   </Text>
                   {exDone ? <Ionicons name="checkmark-circle" size={18} color={c.success} /> : null}
-                  {hasAlternatives ? (
+                  {hasAlternatives && !exDone ? (
                     <TouchableOpacity
                       onPress={(event) => {
                         event.stopPropagation();
                         setReplacementExerciseIndex(ei);
                       }}
                       hitSlop={8}
+                      accessibilityRole="button"
                       style={styles.replaceBtn}>
                       <Ionicons name="swap-horizontal" size={16} color={c.primary} />
                       <Text style={styles.replaceLabel}>{t('session.replace')}</Text>
                     </TouchableOpacity>
                   ) : null}
-                  <TouchableOpacity onPress={() => setDetailId(ex.exerciseId)} hitSlop={8} style={styles.infoBtn}>
+                  <TouchableOpacity
+                    onPress={() => setDetailId(ex.exerciseId)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('session.infoA11y', { name: exerciseName })}
+                    style={styles.infoBtn}>
                     <Ionicons name="information-circle-outline" size={20} color={c.primary} />
                   </TouchableOpacity>
                 </View>
@@ -433,6 +489,11 @@ export default function ActiveSessionScreen() {
                       <TouchableOpacity
                         key={si}
                         onPress={() => setActivePointer(ei, si)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(s.completed ? 'session.setDoneA11y' : 'session.setA11y', {
+                          index: si + 1,
+                        })}
+                        accessibilityState={{ selected: isActive }}
                         style={[styles.setBubble, s.completed && styles.setBubbleDone, isActive && styles.setBubbleActive]}>
                         <Text style={[styles.setBubbleText, s.completed && styles.setBubbleTextDone, isActive && styles.setBubbleTextActive]}>
                           {si + 1}
@@ -480,7 +541,12 @@ export default function ActiveSessionScreen() {
         onRequestClose={closeReplacementModal}>
         <SafeAreaView style={styles.replacementSafe} edges={['top', 'bottom']}>
           <View style={styles.replacementHeader}>
-            <TouchableOpacity onPress={closeReplacementModal} hitSlop={8} style={styles.headerBtn}>
+            <TouchableOpacity
+              onPress={closeReplacementModal}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+              style={styles.headerBtn}>
               <Ionicons name="close" size={24} color={c.textPrimary} />
             </TouchableOpacity>
             <Text style={styles.replacementTitle}>{t('session.replaceTitle')}</Text>
@@ -491,13 +557,14 @@ export default function ActiveSessionScreen() {
               const alternative = getCatalogExercise(alternativeId);
               const selected = alternativeId === replacementExercise?.exerciseId;
               const alternativeName = alternative
-                ? getExerciseDisplayName(alternative)
+                ? getExerciseDisplayName(alternative, language)
                 : t('session.unknownExercise');
               return (
                 <TouchableOpacity
                   key={alternativeId}
                   style={[styles.replacementRow, selected && styles.replacementRowSelected]}
                   onPress={() => handleSwapExercise(alternativeId)}
+                  accessibilityRole="button"
                   activeOpacity={0.75}>
                   <ExerciseThumbnail id={alternativeId} size={54} />
                   <View style={styles.replacementBody}>
@@ -506,7 +573,7 @@ export default function ActiveSessionScreen() {
                     </Text>
                     {alternative ? (
                       <Text style={styles.replacementMeta} numberOfLines={1}>
-                        {translateMuscle(alternative.target)} · {translateEquipment(alternative.equipment)}
+                        {translateMuscle(alternative.target, language)} · {translateEquipment(alternative.equipment, language)}
                       </Text>
                     ) : null}
                   </View>
@@ -651,6 +718,8 @@ const makeStyles = (c: ThemeColors) => {
   logField: { flex: 1, gap: spacing.xxs },
   logFieldLabel: { fontSize: 11, fontFamily: fonts.sansSemi, color: c.textSecondary, textTransform: 'uppercase' },
   logInput: { textAlign: 'center', fontSize: 18, fontFamily: fonts.sansBold },
+  logInputInvalid: { borderColor: c.danger },
+  logError: { fontSize: 13, fontFamily: fonts.sans, color: c.danger },
   logBtn: { paddingHorizontal: 18 },
   replacementSafe: { flex: 1, backgroundColor: c.bg },
   replacementHeader: {

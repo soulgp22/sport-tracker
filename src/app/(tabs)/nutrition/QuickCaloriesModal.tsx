@@ -94,7 +94,7 @@ export function QuickCaloriesModal({ visible, onClose, onSubmit }: QuickCalories
         style={styles.root}
         behavior={keyboardAvoidingBehavior}
         keyboardVerticalOffset={keyboardVerticalOffset}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
         <View style={[styles.safe, { paddingBottom: bottomInset }]} pointerEvents="box-none">
           <View style={styles.card} accessibilityRole="alert" testID="quick-calories-dialog">
             <View style={styles.grabber} />
