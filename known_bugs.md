@@ -1584,3 +1584,95 @@ avait été touché (déploiement corrigé 4 minutes après).
 serveur revient ; tout compteur « par jour » doit dater l'événement, pas sa
 réception. Tester une mise en service avec un appareil qui a de l'historique,
 pas avec un appareil neuf.
+
+## Écran figé : lire un store ou l'heure dans un `useMemo`
+
+Trouvé le 2026-12-26 par un audit du code. Un repas ajouté n'apparaissait pas
+dans Nutrition ni dans le journal, un aliment créé manquait dans la liste, une
+fiche modifiée restait ancienne, et l'accueil laissé ouvert gardait la veille.
+
+**Cause** : `useMemo(() => getX(id), [liste, getX, id])`. `getX` est un getter
+Zustand dont la référence ne change jamais ; `liste` n'est là que pour forcer le
+recalcul. Le React Compiler retire toute dépendance que le calcul ne lit pas :
+le calcul ne se refait donc plus. Même chose pour `new Date()` dans un rendu,
+mis en cache à vie. Jest ne le voyait pas : il tournait sans le compilateur.
+
+**Correctif** : la donnée observée est passée à une fonction pure
+(`selectEntriesByDay`, `mergeFoodSearch`, `findFoodById`) ; `useTodayKey()` donne
+le jour. Jest applique maintenant le compilateur (`jest.config.js`).
+
+**À retenir** : dans un rendu, jamais de getter de store ni de `new Date()`
+pour connaître le jour.
+
+## « 62,5 » enregistré 62, champ vide enregistré 0
+
+Trouvé le 2026-12-26. `parseFloat("62,5")` vaut 62 et `parseFloat("") || 0` vaut
+0 : charges, quantités et objectifs faux, sans message. Dans l'éditeur de
+programme, effacer un champ y remettait 0 pendant la frappe.
+
+**Correctif** : `parseDecimalInput` / `parseIntegerInput`
+(`src/lib/parseNumberInput.ts`) renvoient `null` si la saisie est illisible, et
+l'écran le signale. Les champs gardent la frappe en brouillon.
+
+## Séance en cours perdue, faux records, repos
+
+Trouvé le 2026-12-26.
+- **Séance perdue** : elle ne vivait qu'en mémoire. Android tue l'app en
+  arrière-plan pendant un repos → tout était perdu. Le store est persisté.
+- **Faux records** : remplacer un exercice renommait les séries déjà faites. Le
+  nouvel exercice est maintenant ajouté à la suite, l'ancien garde ses séries.
+- **Repos à 0 s** : `rest || 90` prenait 0 pour une absence. Et un repos partait
+  après une correction ou la dernière série.
+- **Journée vide** : la séance démarrait sans rien à faire et sans issue.
+
+**Limites connues** : la durée d'une séance reprise compte l'interruption, et une
+séance oubliée n'expire pas (règle métier à décider).
+
+## Données perdues à la relecture ou à l'import
+
+Trouvé le 2026-12-26.
+- `programStore.merge` oubliait le profil d'équipement et la bibliothèque
+  d'exercices : perdus à chaque redémarrage.
+- Un `null` dans un programme importé, ou une sauvegarde de profil avec une
+  séance mal formée, faisait planter l'app au premier affichage. Tout est vérifié
+  en profondeur AVANT de remplacer quoi que ce soit.
+- **Historique de plus de 2 Mo** (≈ 470 séances) : Android écrit la ligne SQLite
+  mais refuse de la relire (CursorWindow). L'historique semblait vide, puis la
+  première écriture l'écrasait. `storageAdapter` découpe les grandes valeurs et
+  refuse d'écrire sur ce qu'il n'a pas pu lire. La base passe de 6 à 50 Mo
+  (`plugins/withAsyncStorageSize.js`).
+
+**À retenir** : un store qui n'a pas pu se relire est vide, pas vierge. Ne jamais
+le réécrire.
+
+## Calories et jours faux
+
+Trouvé le 2026-12-26.
+- **Calories Health Connect en double** : la somme des enregistrements bruts
+  ajoutait la montre et le téléphone. Lecture par agrégat, comme pour les pas.
+- **Jour UTC** : `date.slice(0, 10)` donne la veille pour tout ce qui est
+  enregistré entre 0 h et 2 h en France (pesée, semaine, progrès, journal).
+  `storedDayKey` rend le jour local, et garde les dates sans heure telles quelles.
+
+## Notification de repos figée et vibrante
+
+Trouvé le 2026-12-26. Le compte à rebours était renvoyé chaque seconde sur le
+canal vibrant, puis se figeait dès que l'app passait en arrière-plan.
+
+**Correctif** : une seule notification silencieuse « Reprise à 14:32:10 »,
+remplacée par « Repos terminé » grâce au même identifiant (`rest-timer`).
+
+## Recherche : écran bloqué, résultats d'une autre frappe
+
+Trouvé le 2026-12-26. Hors ligne, un écran plein remplaçait les aliments
+pourtant présents sur le téléphone ; une réponse lente écrasait celle d'une
+frappe plus récente ; certaines requêtes n'avaient aucun délai d'expiration.
+
+**Correctif** : résultats locaux toujours affichés avec un bandeau
+(`SearchStatus`), réponses dépassées ignorées, `withTimeout` sur chaque `fetch`.
+
+## Test qui sature la mémoire au lieu d'échouer
+
+Constaté le 2026-12-26. `expect(screen.queryAllByText(x)).toEqual([])` affiche
+chaque élément trouvé avec tout son arbre React : à l'échec, Jest dépasse 4 Go et
+meurt sans message. Écrire `expect(screen.queryAllByText(x).length).toBe(0)`.

@@ -29,6 +29,8 @@ export const HEALTH_CONNECT_TEXTS_FR: Record<string, string> = {
     'Health Connect n’a pas autorisé la lecture des calories et des pas. Le bouton ci-dessous ouvre DIRECTEMENT la page de permissions de Platelift dans Health Connect : active les interrupteurs (calories, pas) puis reviens ici.',
   'nutrition.healthConnect.openSettings': 'Ouvrir mes permissions Health Connect',
   'nutrition.healthConnect.errorTitle': 'Connexion à Health Connect impossible',
+  'nutrition.healthConnect.errorMessage':
+    'Health Connect ne répond pas. Rouvre l’app, puis réessaie.',
 };
 
 /**

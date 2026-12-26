@@ -92,7 +92,7 @@ describe('useHealthConnectFlow', () => {
     expect(alert.mock.calls[0][1]).toMatch(/hors Play Store/);
   });
 
-  it('erreur du SDK : le message brut est montre', async () => {
+  it('erreur du SDK : texte traduit, puis message brut pour le diagnostic', async () => {
     request.mockResolvedValue({ status: 'available', granted: false, error: 'client is not initialized' });
     const { result } = renderHook(() => useHealthConnectFlow());
 
@@ -100,6 +100,9 @@ describe('useHealthConnectFlow', () => {
       await result.current.connect();
     });
 
-    expect(alert).toHaveBeenCalledWith(expect.stringMatching(/impossible/), 'client is not initialized');
+    expect(alert).toHaveBeenCalledWith(
+      expect.stringMatching(/impossible/),
+      expect.stringMatching(/ne répond pas[\s\S]*client is not initialized/)
+    );
   });
 });

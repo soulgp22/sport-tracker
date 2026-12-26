@@ -56,7 +56,12 @@ export function useHealthConnectFlow(onGranted?: () => void | Promise<void>) {
         return false;
       }
       if (result.error) {
-        appAlert(hct(t, 'nutrition.healthConnect.errorTitle'), result.error);
+        // Un texte traduit d'abord ; le message du SDK reste dessous, c'est lui qui
+        // permet de diagnostiquer un telephone a distance.
+        appAlert(
+          hct(t, 'nutrition.healthConnect.errorTitle'),
+          `${hct(t, 'nutrition.healthConnect.errorMessage')}\n\n${result.error}`
+        );
         return false;
       }
       appAlert(

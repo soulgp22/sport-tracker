@@ -648,3 +648,31 @@ Pas de test pour l'arrondi de la carte 1RM (style pur) : vérifié à l'écran.
 Sabotage (2026-11-12) : `analysis_day` court-circuité → 1 rouge.
 Contrôle réel : émulateur avec historique, analyse acceptée, serveur à 1 pour
 le jour ; `deploy-from-pc.sh` : 3e analyse refusée (402).
+
+## Passe d'audit du 2026-12-26
+
+**Jest applique le React Compiler** (`supportsReactCompiler` dans
+`jest.config.js`), comme l'app livrée, et tourne à l'heure de Paris
+(`process.env.TZ`) : sans cela, les écrans figés et les erreurs de jour UTC
+restaient verts.
+
+| Fichier | Ce qu'il garde |
+|---|---|
+| `src/app/(tabs)/__tests__/liveScreens.test.tsx` | repas, aliment, fiche visibles sans recharger ; passage à minuit ; recherche hors ligne |
+| `src/hooks/__tests__/useTodayKey.test.tsx` | le jour change à minuit et au retour au premier plan |
+| `src/app/(tabs)/programs/__tests__/dayEditor.test.tsx` | champ vidé puis ressaisi, virgule |
+| `src/app/(tabs)/session/__tests__/active.test.tsx` | saisie illisible, journée vide, séance sans série, repos |
+| `src/store/__tests__/activeSessionStore.test.ts` | séance conservée, remplacement d'exercice, repos à 0 s |
+| `src/store/__tests__/programStore.test.ts` | relecture complète, import mal formé |
+| `src/lib/__tests__/profileBackup.test.ts` | sauvegarde vérifiée avant remplacement |
+| `src/storage/__tests__/storageAdapter.test.ts` | ligne < 2 Mo, emoji non coupé, rien d'écrasé |
+| `src/lib/__tests__/healthConnect.test.ts` | calories par agrégat, lectures indépendantes |
+| `src/store/__tests__/exerciseSearch.test.ts`, `foodStore.test.ts` | réponse en retard ignorée |
+| `src/lib/__tests__/restTimerNotifications.test.ts` | heure de reprise silencieuse, même identifiant |
+| `src/components/__tests__/iconButtonsNamed.test.ts` | aucun bouton à icône seule sans nom (lit toutes les sources) |
+
+**Sabotages (2026-12-26)** : 31 défauts réintroduits un par un, chacun → au moins
+1 rouge. Six premières versions restaient vertes parce qu'elles ne reproduisaient
+pas le vrai défaut : pour un écran figé, il faut remettre le getter obtenu par
+`useStore((s) => s.getX)` ET sa présence dans les dépendances. Un
+`useStore.getState().getX()` n'est pas mis en cache et ne prouve rien.

@@ -241,6 +241,14 @@ Builder l'AAB avec `-PuseEasSigning=true`. Un AAB signé avec l'autre clé est
 | npm / npx | ceux de kimi-desktop (le npm standard est cassé sur cette machine) |
 | Build APK + AAB | `cd android && ./gradlew.bat assembleRelease bundleRelease -PuseEasSigning=true` |
 
+⚠️ `android/` n'est pas régénéré à chaque build : avant la prochaine publication,
+`android/gradle.properties` doit contenir `AsyncStorage_db_size_in_MB=50` (posé par
+`plugins/withAsyncStorageSize.js` lors d'un `prebuild`). Sans cette ligne, la base
+reste limitée à 6 Mo.
+
+⚠️ Compiler depuis un worktree échoue (chemins CMake de plus de 250 caractères) :
+copier le projet dans un dossier court, par exemple sous `E:\tmp`.
+
 Health Connect **est** présent sur l'émulateur (intégré via APEX en Android 15) :
 `adb shell am start -a android.health.connect.action.HEALTH_HOME_SETTINGS`.
 
