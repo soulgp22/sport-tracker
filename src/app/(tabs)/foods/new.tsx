@@ -64,7 +64,11 @@ export default function NewFoodScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('foods.newFood')}</Text>
@@ -74,7 +78,7 @@ export default function NewFoodScreen() {
       <FoodForm
         categories={categories}
         initialName={prefilledName}
-        submitLabel="Créer l'aliment"
+        submitLabel={t('foods.createFood')}
         onSubmit={handleSubmit}
       />
     </SafeAreaView>

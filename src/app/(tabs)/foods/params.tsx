@@ -27,6 +27,7 @@ import { radius } from '../../../theme/tokens';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useFoodStore, type ImportFoodsResult } from '../../../store/foodStore';
 import type { Food } from '../../../types';
+import { foodUnitLabel } from '../../../constants/foodUnits';
 
 function CustomFoodRow({
   food,
@@ -68,7 +69,7 @@ function CustomFoodRow({
           {food.name}
         </Text>
         <Text style={styles.foodMeta} numberOfLines={1}>
-          {food.category} · {food.unit}
+          {food.category} · {foodUnitLabel(food.unit, t)}
         </Text>
       </View>
       {!selectionMode ? (
@@ -88,26 +89,33 @@ function CustomFoodRow({
   );
 }
 
-function buildImportMessage(result: ImportFoodsResult) {
+function buildImportMessage(
+  result: ImportFoodsResult,
+  t: (key: string, vars?: Record<string, string | number>) => string
+) {
   const duplicateCount = result.duplicateIds.length;
   const lines = [
-    `${result.added} aliment(s) ajouté(s).`,
-    `${duplicateCount} doublon(s) ignoré(s).`,
-    `${result.errors.length} erreur(s).`,
+    t('community.foodImportSummary', {
+      added: result.added,
+      duplicates: duplicateCount,
+      errors: result.errors.length,
+    }),
   ];
 
   if (result.errors.length > 0) {
     const preview = result.errors.slice(0, 6).join('\n');
     const remaining =
-      result.errors.length > 6 ? `\n… et ${result.errors.length - 6} autre(s)` : '';
+      result.errors.length > 6
+        ? `\n${t('dialog.andOthers', { count: result.errors.length - 6 })}`
+        : '';
     lines.push('', preview + remaining);
   }
 
   if (duplicateCount > 0) {
     const preview = result.duplicateIds.slice(0, 6).join(', ');
     const remaining =
-      duplicateCount > 6 ? `, … et ${duplicateCount - 6} autre(s)` : '';
-    lines.push('', `Doublons : ${preview}${remaining}`);
+      duplicateCount > 6 ? ` ${t('dialog.andOthers', { count: duplicateCount - 6 })}` : '';
+    lines.push('', t('foods.params.duplicates', { list: `${preview}${remaining}` }));
   }
 
   return lines.join('\n');
@@ -129,16 +137,16 @@ export default function FoodParamsScreen() {
 
   const showImportResult = (result: ImportFoodsResult) => {
     if (result.errors.length > 0 && result.added === 0) {
-      appAlert(t('dialog.importFailed'), buildImportMessage(result));
+      appAlert(t('dialog.importFailed'), buildImportMessage(result, t));
       return;
     }
 
     if (result.errors.length > 0 || result.duplicateIds.length > 0) {
-      appAlert(t('dialog.importPartial'), buildImportMessage(result));
+      appAlert(t('dialog.importPartial'), buildImportMessage(result, t));
       return;
     }
 
-    appAlert(t('dialog.importSuccess'), buildImportMessage(result));
+    appAlert(t('dialog.importSuccess'), buildImportMessage(result, t));
   };
 
   const confirmAndImport = (content: string) => {
@@ -183,7 +191,7 @@ export default function FoodParamsScreen() {
         t('common.error'),
         getImportErrorMessage(
           error,
-          "Impossible de lire le fichier. Vérifiez qu'il s'agit d'un fichier JSON valide."
+          t('dialog.importReadError')
         )
       );
     } finally {
@@ -229,7 +237,7 @@ export default function FoodParamsScreen() {
     } catch (error) {
       appAlert(
         t('common.error'),
-        getImportErrorMessage(error, 'Impossible de lire le fichier CSV.')
+        getImportErrorMessage(error, t('foods.params.csvReadError'))
       );
     } finally {
       setImportingCsv(false);
@@ -306,36 +314,39 @@ export default function FoodParamsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.heading}>Paramètres aliments</Text>
+        <Text style={styles.heading}>{t('foods.accessibility.settings')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Import</Text>
+          <Text style={styles.sectionTitle}>{t('foods.params.importTitle')}</Text>
           <Text style={styles.helpText}>
-            Importez un fichier JSON contenant un tableau d&apos;aliments ou un objet avec la clé foods.
-            Les ids déjà présents sont ignorés.
+            {t('foods.params.jsonHelp')}
           </Text>
           <Button
-            title="Importer des aliments (JSON)"
+            title={t('foods.params.importJson')}
             onPress={handleImport}
             loading={importing}
           />
 
           <Text style={styles.helpText}>
-            Importez plusieurs aliments d&apos;un coup depuis un fichier CSV (import en masse). Colonnes reconnues : nom, categorie, unite, calories, proteines, glucides, lipides (fibres, sucre, sel optionnels).
+            {t('foods.params.csvHelp')}
           </Text>
           <Button
-            title="Importer des aliments (CSV)"
+            title={t('foods.params.importCsv')}
             onPress={handleImportCsv}
             loading={importingCsv}
           />
 
-          <Text style={styles.helpText}>Format CSV</Text>
+          <Text style={styles.helpText}>{t('foods.params.csvFormat')}</Text>
           <View style={styles.codeBlock}>
             <Text style={styles.code}>
               {'nom;categorie;unite;calories;proteines;glucides;lipides\nYaourt grec 0%;Produits laitiers;g;59;10;3.6;0.4'}
@@ -344,10 +355,9 @@ export default function FoodParamsScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Format attendu</Text>
+          <Text style={styles.sectionTitle}>{t('foods.params.jsonFormat')}</Text>
           <Text style={styles.helpText}>
-            Chaque aliment doit contenir id, name, category, unit et nutritionPer100g avec calories,
-            protein, carbs et fat. Unités autorisées : g, ml, portion, unité.
+            {t('foods.params.jsonFormatHelp')}
           </Text>
           <View style={styles.codeBlock}>
             <Text style={styles.code}>
@@ -379,7 +389,7 @@ export default function FoodParamsScreen() {
         <View style={styles.section}>
           <View style={styles.sectionTitleRow}>
             <Text style={[styles.sectionTitle, styles.sectionTitleFlexible]}>
-              Mes aliments personnalisés ({customFoods.length})
+              {t('foods.params.customTitle', { count: customFoods.length })}
             </Text>
             {customFoods.length > 0 ? (
               <TouchableOpacity
@@ -394,7 +404,7 @@ export default function FoodParamsScreen() {
           </View>
 
           {customFoods.length === 0 ? (
-            <Text style={styles.helpText}>Aucun aliment personnalisé pour le moment.</Text>
+            <Text style={styles.helpText}>{t('foods.params.customEmpty')}</Text>
           ) : (
             <>
               {selectionMode ? (
@@ -414,15 +424,15 @@ export default function FoodParamsScreen() {
                     />
                     <Text style={styles.selectAllText}>
                       {selectedIds.size === customFoods.length
-                        ? 'Tout désélectionner'
-                        : 'Tout sélectionner'}
+                        ? t('foods.params.unselectAll')
+                        : t('foods.params.selectAll')}
                     </Text>
                   </TouchableOpacity>
-                  <Text style={styles.selectionCount}>{selectedIds.size} sélectionné(s)</Text>
+                  <Text style={styles.selectionCount}>{t('foods.params.selectedCount', { count: selectedIds.size })}</Text>
                 </View>
               ) : (
                 <Text style={styles.selectionHint}>
-                  Appui long sur un aliment pour démarrer une sélection multiple.
+                  {t('foods.params.selectionHint')}
                 </Text>
               )}
 

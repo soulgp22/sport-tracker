@@ -63,7 +63,7 @@ export function useHealthConnectFlow(onGranted?: () => void | Promise<void>) {
         hct(t, 'nutrition.healthConnect.deniedTitle'),
         result.instantDenial
           ? hct(t, 'nutrition.healthConnect.sideloadedMessage')
-          : `${hct(t, 'nutrition.healthConnect.deniedMessage')}\n\n(détail : statut=${result.status})`,
+          : hct(t, 'nutrition.healthConnect.deniedMessage'),
         [
           { text: hct(t, 'nutrition.healthConnect.later'), style: 'cancel' },
           {

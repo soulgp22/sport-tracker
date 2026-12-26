@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -9,7 +8,9 @@ import type { ThemeColors } from '../../theme/palettes';
 import { fonts } from '../../theme/fonts';
 import { cardShadow, radius, spacing } from '../../theme/tokens';
 
+import { foodUnitLabel } from '../../constants/foodUnits';
 import { MEAL_ORDER, mealTypeLabel } from '../../constants/meals';
+import { parseDecimalInput } from '../../lib/parseNumberInput';
 import type { FoodEntry, MealType } from '../../types';
 import { TextInput } from '../ui/TextInput';
 import { appAlert } from '../ui/AppDialog';
@@ -28,11 +29,6 @@ interface FoodEntryRowProps {
 function formatNumber(value: number) {
   if (Number.isInteger(value)) return String(value);
   return value.toFixed(1).replace('.', ',');
-}
-
-function parseQuantity(value: string) {
-  const parsed = Number(value.trim().replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export function FoodEntryRow({
@@ -64,9 +60,9 @@ export function FoodEntryRow({
   };
 
   const saveEdit = () => {
-    const quantity = parseQuantity(quantityText);
-    if (quantity <= 0) {
-      setQuantityError('La quantité doit être supérieure à 0.');
+    const quantity = parseDecimalInput(quantityText);
+    if (quantity === null || quantity <= 0) {
+      setQuantityError(t('nutrition.diary.quantityError'));
       return;
     }
 
@@ -108,24 +104,27 @@ export function FoodEntryRow({
                   setQuantityError('');
                 }}
                 error={quantityError}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
+                accessibilityLabel={t('nutrition.diary.quantityA11y', { name: entry.foodName })}
                 placeholder="0"
                 style={styles.quantityInput}
               />
             </View>
-            <Text style={styles.unitLabel}>{entry.unit}</Text>
+            <Text style={styles.unitLabel}>{foodUnitLabel(entry.unit, t)}</Text>
             <TouchableOpacity
               style={styles.iconButton}
               onPress={cancelEdit}
               activeOpacity={0.75}
-              accessibilityRole="button">
+              accessibilityRole="button"
+              accessibilityLabel={t('common.cancel')}>
               <Ionicons name="close" size={24} color={c.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.iconButton}
               onPress={saveEdit}
               activeOpacity={0.75}
-              accessibilityRole="button">
+              accessibilityRole="button"
+              accessibilityLabel={t('common.save')}>
               <Ionicons name="checkmark" size={18} color={c.primary} />
             </TouchableOpacity>
           </View>
@@ -145,12 +144,14 @@ export function FoodEntryRow({
           {entry.foodName}
         </Text>
         <Text style={styles.meta}>
-          {formatNumber(entry.quantity)} {entry.unit} · {entry.calculatedNutrition.calories} kcal
+          {formatNumber(entry.quantity)} {foodUnitLabel(entry.unit, t)} · {entry.calculatedNutrition.calories} kcal
         </Text>
         <Text style={styles.macros}>
-          P {formatNumber(entry.calculatedNutrition.protein)} g · G{' '}
-          {formatNumber(entry.calculatedNutrition.carbs)} g · L{' '}
-          {formatNumber(entry.calculatedNutrition.fat)} g
+          {t('nutrition.macroLine', {
+            protein: `${formatNumber(entry.calculatedNutrition.protein)} g`,
+            carbs: `${formatNumber(entry.calculatedNutrition.carbs)} g`,
+            fat: `${formatNumber(entry.calculatedNutrition.fat)} g`,
+          })}
         </Text>
       </View>
 
@@ -160,21 +161,22 @@ export function FoodEntryRow({
           onPress={startEdit}
           activeOpacity={0.75}
           accessibilityRole="button">
-          <Text style={styles.textActionLabel}>Modifier</Text>
+          <Text style={styles.textActionLabel}>{t('common.edit')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.moveButton}
           onPress={openMoveMenu}
           activeOpacity={0.75}
           accessibilityRole="button"
-          accessibilityLabel="Déplacer">
+          accessibilityLabel={t('dialog.moveTo')}>
           <Ionicons name="swap-horizontal-outline" size={18} color={c.primary} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.deleteButton}
           onPress={() => onDeleteEntry(entry)}
           activeOpacity={0.75}
-          accessibilityRole="button">
+          accessibilityRole="button"
+          accessibilityLabel={t('common.deleteNamed', { name: entry.foodName })}>
           <Ionicons name="trash-outline" size={20} color={c.danger} />
         </TouchableOpacity>
       </View>

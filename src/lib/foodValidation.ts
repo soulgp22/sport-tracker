@@ -1,4 +1,5 @@
 import type { Food, FoodNutrition, FoodUnit } from '../types';
+import { translateNow } from '../i18n/translateNow';
 import { assertImportTextSize } from './importLimits';
 
 export interface FoodValidationResult {
@@ -38,7 +39,7 @@ function readNonEmptyString(
 ) {
   const value = record[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    errors.push(`Aliment ${label} : le champ "${key}" est obligatoire et doit être non vide.`);
+    errors.push(translateNow('foodImport.fieldRequired', { label, field: key }));
     return null;
   }
 
@@ -54,7 +55,7 @@ function readOptionalString(
   if (!(key in record)) return undefined;
   const value = record[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    errors.push(`Aliment ${label} : le champ optionnel "${key}" doit être une chaîne non vide.`);
+    errors.push(translateNow('foodImport.fieldInvalid', { label, field: key }));
     return undefined;
   }
 
@@ -64,7 +65,7 @@ function readOptionalString(
 function readUnit(record: Record<string, unknown>, label: string, errors: string[]) {
   const value = record.unit;
   if (typeof value !== 'string' || !allowedUnits.includes(value as FoodUnit)) {
-    errors.push(`Aliment ${label} : l'unité doit être g, ml, portion ou unité.`);
+    errors.push(translateNow('foodImport.unit', { label }));
     return null;
   }
 
@@ -89,7 +90,7 @@ function readNumber(
 ) {
   const value = nutrition[key];
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    errors.push(`Aliment ${label} : nutritionPer100g.${key} doit être un nombre positif ou nul.`);
+    errors.push(translateNow('foodImport.number', { label, field: `nutritionPer100g.${key}` }));
     return null;
   }
 
@@ -98,7 +99,7 @@ function readNumber(
 
 function readNutrition(record: Record<string, unknown>, label: string, errors: string[]) {
   if (!isRecord(record.nutritionPer100g)) {
-    errors.push(`Aliment ${label} : le champ "nutritionPer100g" doit être un objet.`);
+    errors.push(translateNow('foodImport.fieldInvalid', { label, field: 'nutritionPer100g' }));
     return null;
   }
 
@@ -141,7 +142,7 @@ function extractFoods(parsed: unknown, errors: string[]) {
     return parsed.foods;
   }
 
-  errors.push("Le JSON doit contenir un tableau d'aliments ou un objet { foods: [...] }.");
+  errors.push(translateNow('foodImport.root'));
   return [];
 }
 
@@ -160,7 +161,7 @@ export function validateFoodsJson(
   } catch {
     return {
       foods: [],
-      errors: ['JSON invalide : impossible de lire le fichier.'],
+      errors: [translateNow('import.invalidJson')],
       duplicateIds: [],
     };
   }
@@ -217,13 +218,13 @@ export function validateFoodsJson(
     const label = labelForFood(rawFood, index);
 
     if (!isRecord(rawFood)) {
-      errors.push(`Aliment ${label} : l'entrée doit être un objet.`);
+      errors.push(translateNow('foodImport.entryInvalid', { label }));
       return;
     }
 
     for (const field of requiredFoodFields) {
       if (!(field in rawFood)) {
-        itemErrors.push(`Aliment ${label} : champ requis "${field}" manquant.`);
+        itemErrors.push(translateNow('foodImport.fieldRequired', { label, field }));
       }
     }
 
@@ -240,7 +241,7 @@ export function validateFoodsJson(
     const unitWeightGrams = readOptionalPositiveNumber(rawFood, 'unitWeightGrams');
 
     if (id && duplicateIdSet.has(id)) {
-      itemErrors.push(`Aliment ${label} : l'id "${id}" est déjà utilisé.`);
+      itemErrors.push(translateNow('foodImport.duplicateId', { label, id }));
     }
 
     if (itemErrors.length > 0) {

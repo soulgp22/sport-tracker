@@ -10,6 +10,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 
 function BackButton() {
   const c = useColors();
+  const { t } = useTranslation();
   const router = useRouter();
 
   const handlePress = () => {
@@ -22,7 +23,12 @@ function BackButton() {
   };
 
   return (
-    <TouchableOpacity onPress={handlePress} hitSlop={8} activeOpacity={0.7}>
+    <TouchableOpacity
+      onPress={handlePress}
+      hitSlop={8}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.back')}>
       <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
     </TouchableOpacity>
   );

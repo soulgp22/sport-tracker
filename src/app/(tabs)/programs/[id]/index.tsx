@@ -63,7 +63,12 @@ function DayRow({
           <Text style={styles.issuePillText}>{issueCount}</Text>
         </View>
       ) : null}
-      <TouchableOpacity onPress={onDelete} hitSlop={8} style={styles.deleteBtn}>
+      <TouchableOpacity
+        onPress={onDelete}
+        hitSlop={8}
+        style={styles.deleteBtn}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.deleteNamed', { name: day.name })}>
         <Ionicons name="trash-outline" size={20} color={c.danger} />
       </TouchableOpacity>
       <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
@@ -252,7 +257,11 @@ export default function ProgramDetailScreen() {
         behavior={keyboardAvoidingBehavior}
         keyboardVerticalOffset={keyboardVerticalOffset}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}>
             <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
           </TouchableOpacity>
           {editingName ? (

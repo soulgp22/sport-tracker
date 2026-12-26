@@ -11,6 +11,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 
 function BackButton() {
   const c = useColors();
+  const { t } = useTranslation();
   const router = useRouter();
 
   const handlePress = () => {
@@ -23,7 +24,12 @@ function BackButton() {
   };
 
   return (
-    <TouchableOpacity onPress={handlePress} hitSlop={8} activeOpacity={0.7}>
+    <TouchableOpacity
+      onPress={handlePress}
+      hitSlop={8}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.back')}>
       <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
     </TouchableOpacity>
   );
@@ -31,6 +37,7 @@ function BackButton() {
 
 function RefreshButton() {
   const c = useColors();
+  const { t } = useTranslation();
   const styles = useMemo(() => makeStyles(c), [c]);
   const loading = useCommunityStore((s) => s.loading);
   const fetchManifest = useCommunityStore((s) => s.fetchManifest);
@@ -43,7 +50,7 @@ function RefreshButton() {
       activeOpacity={0.7}
       disabled={loading}
       accessibilityRole="button"
-      accessibilityLabel="Actualiser le catalogue communautaire">
+      accessibilityLabel={t('community.refresh')}>
       <Ionicons name="refresh" size={20} color={loading ? c.textMuted : c.primary} />
     </TouchableOpacity>
   );

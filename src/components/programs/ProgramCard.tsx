@@ -58,7 +58,9 @@ export function ProgramCard({ program, onPress, onDelete }: ProgramCardProps) {
             event.stopPropagation();
             onDelete();
           }}
-          hitSlop={6}>
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.deleteNamed', { name: program.name })}>
           <Ionicons name="trash-outline" size={20} color={c.danger} />
         </TouchableOpacity>
         <Ionicons name="chevron-forward" size={18} color={c.textMuted} />

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 import performanceRules from '../config/performance-rules.json';
+import { translateNow } from '../i18n/translateNow';
 import { translate, type LanguageId } from '../i18n/translations';
 import type { Session, WeightEntry } from '../types';
 import type { PerformanceProfile } from '../types/performance';
@@ -161,8 +162,8 @@ export function buildPerformanceNotificationInsight({
 async function configurePerformanceChannel() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(PERFORMANCE_CHANNEL_ID, {
-    name: 'Progression et records',
-    description: 'Messages motivants calculés depuis vos performances',
+    name: translateNow('performance.channel'),
+    description: translateNow('performance.channelHint'),
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: 'default',
     enableVibrate: true,

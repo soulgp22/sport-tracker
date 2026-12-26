@@ -217,7 +217,11 @@ function ExerciseCard({
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={onDelete} hitSlop={8}>
+        <TouchableOpacity
+          onPress={onDelete}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.deleteNamed', { name: exerciseName ?? '' })}>
           <Ionicons name="trash-outline" size={20} color={c.danger} />
         </TouchableOpacity>
       </View>
@@ -247,7 +251,15 @@ function ExerciseCard({
                 <Text style={styles.alternativeChipText} numberOfLines={1}>
                   {alternative ? getExerciseDisplayName(alternative, language) : t('program.unknownExercise')}
                 </Text>
-                <TouchableOpacity onPress={() => removeAlternative(alternativeId)} hitSlop={8}>
+                <TouchableOpacity
+                  onPress={() => removeAlternative(alternativeId)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.deleteNamed', {
+                    name: alternative
+                      ? getExerciseDisplayName(alternative, language)
+                      : t('program.unknownExercise'),
+                  })}>
                   <Ionicons name="close" size={14} color={c.primary} />
                 </TouchableOpacity>
               </View>
@@ -417,7 +429,11 @@ export default function DayEditScreen() {
         behavior={keyboardAvoidingBehavior}
         keyboardVerticalOffset={keyboardVerticalOffset}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}>
             <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
           </TouchableOpacity>
           {editingDayName ? (
@@ -474,7 +490,11 @@ export default function DayEditScreen() {
         <Modal visible={selectorOpen} animationType="slide" onRequestClose={closeSelector}>
           <SafeAreaView style={styles.selectorSafe} edges={['top', 'bottom']}>
             <View style={styles.selectorHeader}>
-              <TouchableOpacity onPress={closeSelector} hitSlop={8}>
+              <TouchableOpacity
+                onPress={closeSelector}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}>
                 <Ionicons name="close" size={24} color={c.textPrimary} />
               </TouchableOpacity>
               <Text style={styles.selectorTitle}>

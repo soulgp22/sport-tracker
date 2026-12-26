@@ -69,13 +69,23 @@ export default function SessionDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={styles.headerBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading} numberOfLines={1}>
           {session.programName ?? t('history.freeSession')}
         </Text>
-        <TouchableOpacity onPress={handleDelete} hitSlop={8} style={styles.headerBtn}>
+        <TouchableOpacity
+          onPress={handleDelete}
+          hitSlop={8}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.delete')}>
           <Ionicons name="trash-outline" size={20} color={c.danger} />
         </TouchableOpacity>
       </View>

@@ -23,7 +23,7 @@ describe('importLimits', () => {
 
   it('only exposes the safe import-size message', () => {
     expect(getImportErrorMessage(new Error(IMPORT_FILE_TOO_LARGE_MESSAGE), 'fallback')).toBe(
-      IMPORT_FILE_TOO_LARGE_MESSAGE
+      'Le fichier dépasse la taille maximale autorisée de 5 Mo.'
     );
     expect(getImportErrorMessage(new Error('internal detail'), 'fallback')).toBe('fallback');
   });

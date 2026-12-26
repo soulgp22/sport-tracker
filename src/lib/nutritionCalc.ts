@@ -88,6 +88,25 @@ export function calculateNutritionForQuantity(food: Food, quantity: number): Cal
   });
 }
 
+/**
+ * Nutrition d'une entrée ramenée à une autre quantité, sans l'aliment d'origine.
+ * `null` si l'ancienne quantité ne permet pas de proportion.
+ */
+export function scaleNutrition(
+  nutrition: CalculatedNutrition,
+  fromQuantity: number,
+  toQuantity: number
+): CalculatedNutrition | null {
+  if (!(fromQuantity > 0)) return null;
+  const factor = toQuantity / fromQuantity;
+  return roundNutrition({
+    calories: nutrition.calories * factor,
+    protein: nutrition.protein * factor,
+    carbs: nutrition.carbs * factor,
+    fat: nutrition.fat * factor,
+  });
+}
+
 /** Un aliment en g/ml peut être loggé à la pièce si le poids d'une unité est connu. */
 export function canLogByUnit(food: Food): boolean {
   return (

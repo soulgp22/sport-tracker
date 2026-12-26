@@ -40,6 +40,7 @@ import { mergeFoodSearch, useFoodStore } from '../../../store/foodStore';
 import { collectMealGroups, mealTypeLabel, MEAL_ORDER } from '../../../constants/meals';
 import type { Food, MealType } from '../../../types';
 import { useTranslation } from '../../../i18n/useTranslation';
+import { foodUnitLabel } from '../../../constants/foodUnits';
 
 function getDefaultMealType(): MealType {
   const hour = new Date().getHours();
@@ -267,7 +268,12 @@ export default function AddMealScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('nutrition.addMeal')}</Text>
@@ -394,7 +400,7 @@ export default function AddMealScreen() {
 
             <TextInput
               label={`${t('nutrition.add.quantity')} (${
-                byUnit ? t('nutrition.add.modeUnits') : selectedFood.unit
+                byUnit ? t('nutrition.add.modeUnits') : foodUnitLabel(selectedFood.unit, t)
               })`}
               value={quantity}
               onChangeText={setQuantity}
@@ -456,9 +462,11 @@ export default function AddMealScreen() {
               ) : null}
               <Text style={styles.previewCalories}>{calculatedNutrition.calories} kcal</Text>
               <Text style={styles.previewMacros}>
-                P {formatNumber(calculatedNutrition.protein)} g · G{' '}
-                {formatNumber(calculatedNutrition.carbs)} g · L{' '}
-                {formatNumber(calculatedNutrition.fat)} g
+                {t('nutrition.macroLine', {
+                  protein: `${formatNumber(calculatedNutrition.protein)} g`,
+                  carbs: `${formatNumber(calculatedNutrition.carbs)} g`,
+                  fat: `${formatNumber(calculatedNutrition.fat)} g`,
+                })}
               </Text>
             </View>
 

@@ -22,6 +22,7 @@ import {
   assertImportTextSize,
   getImportErrorMessage,
 } from '../../../lib/importLimits';
+import { localDayKey } from '../../../lib/dateKeys';
 
 export default function ProgramsScreen() {
   const c = useColors();
@@ -153,7 +154,7 @@ export default function ProgramsScreen() {
         null,
         2
       );
-      const filename = `sport-tracker-programmes-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `sport-tracker-programmes-${localDayKey(new Date())}.json`;
 
       if (Platform.OS === 'web') {
         const blob = new Blob([content], { type: 'application/json' });

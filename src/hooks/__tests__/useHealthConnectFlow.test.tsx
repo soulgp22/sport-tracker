@@ -75,7 +75,8 @@ describe('useHealthConnectFlow', () => {
 
     const [title, message, buttons] = alert.mock.calls[0];
     expect(title).toMatch(/non accordées/);
-    expect(message).toContain('statut=available');
+    // Le détail technique ne regarde pas l'utilisateur, et n'était pas traduit.
+    expect(message).not.toContain('statut=');
     buttons[1].onPress();
     expect(openHealthConnectPermissionsForApp).toHaveBeenCalled();
   });

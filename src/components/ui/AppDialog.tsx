@@ -97,7 +97,7 @@ export function appAlert(
 
 export function AppDialog() {
   const c = useColors();
-  const { tr } = useTranslation();
+  const { t, tr } = useTranslation();
   const { height: windowHeight } = useWindowDimensions();
   // Dans une Modal Android (navigationBarTranslucent), l'inset bas peut être
   // nul : on le lit explicitement pour que la carte ne passe jamais sous la
@@ -128,7 +128,12 @@ export function AppDialog() {
       navigationBarTranslucent
       onRequestClose={requestClose}>
       <View style={styles.root}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={requestClose} testID="app-dialog-backdrop" />
+        <Pressable
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          onPress={requestClose}
+          testID="app-dialog-backdrop"
+        />
         <View style={[styles.safe, { paddingBottom: bottomInset }]} pointerEvents="box-none">
           <View style={styles.card} accessibilityRole="alert" testID="app-dialog-card">
             <View style={styles.grabber} />
@@ -144,7 +149,11 @@ export function AppDialog() {
                 <Text style={styles.eyebrow}>{isDestructive ? 'CONFIRMATION' : APP_NAME.toUpperCase()}</Text>
                 <Text style={styles.title}>{tr(dialog?.title ?? '')}</Text>
               </View>
-              <TouchableOpacity style={styles.closeButton} onPress={requestClose} accessibilityRole="button">
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={requestClose}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}>
                 <Ionicons name="close" size={20} color={c.textSecondary} />
               </TouchableOpacity>
             </View>

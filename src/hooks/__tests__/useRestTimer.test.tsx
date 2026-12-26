@@ -108,6 +108,22 @@ it('syncs expired rest timer on the interval', async () => {
   expect(active.restEndsAt).toBeNull();
 });
 
+it('n’envoie pas une notification par seconde pendant le repos', async () => {
+  useActiveSessionStore.getState().startSession(makeProgram(), makeDay());
+  const { result } = renderHook(() => useRestTimer());
+  await act(async () => {
+    result.current!.startTimer(60);
+  });
+  for (let second = 0; second < 10; second += 1) {
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+  }
+
+  // L'heure de reprise, puis l'alarme de fin.
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+});
+
 it('syncs immediately when the app returns to the foreground', async () => {
   const remove = jest.fn();
   let listener: ((state: AppStateStatus) => void) | undefined;

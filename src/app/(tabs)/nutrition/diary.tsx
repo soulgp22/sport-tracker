@@ -15,7 +15,11 @@ import type { ThemeColors } from '../../../theme/palettes';
 import { fonts } from '../../../theme/fonts';
 import { spacing } from '../../../theme/tokens';
 import { collectMealGroups, mealTypeLabel } from '../../../constants/meals';
-import { calculateDailyTotals, calculateNutritionForQuantity } from '../../../lib/nutritionCalc';
+import {
+  calculateDailyTotals,
+  calculateNutritionForQuantity,
+  scaleNutrition,
+} from '../../../lib/nutritionCalc';
 import { selectEntriesByDay, useFoodDiaryStore } from '../../../store/foodDiaryStore';
 import { useFoodStore } from '../../../store/foodStore';
 import type { FoodEntry, MealType } from '../../../types';
@@ -98,15 +102,17 @@ export default function NutritionDiaryScreen() {
 
   const handleUpdateQuantity = (entry: FoodEntry, quantity: number) => {
     const food = getFoodById(entry.foodId);
-    if (!food) {
+    // Aliment venu d'une recherche serveur, ou supprime depuis : il n'est pas sur
+    // le telephone, mais l'entree suffit a recalculer par proportion.
+    const calculatedNutrition = food
+      ? calculateNutritionForQuantity(food, quantity)
+      : scaleNutrition(entry.calculatedNutrition, entry.quantity, quantity);
+    if (!calculatedNutrition) {
       appAlert(t('foods.notFound'), t('nutrition.diary.recalcError'));
       return;
     }
 
-    updateFoodEntry(entry.id, {
-      quantity,
-      calculatedNutrition: calculateNutritionForQuantity(food, quantity),
-    });
+    updateFoodEntry(entry.id, { quantity, calculatedNutrition });
   };
 
   const openAddMeal = () => router.push('/(tabs)/nutrition/add' as never);
@@ -114,7 +120,12 @@ export default function NutritionDiaryScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}>
           <Ionicons name="arrow-back" size={24} color={c.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>{t('nutrition.diaryTitle')}</Text>
