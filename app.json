@@ -83,6 +83,7 @@
       ],
       "./plugins/withHealthConnect.js",
       "./plugins/withCleanDomBundle.js",
+      "./plugins/withAsyncStorageSize.js",
       [
         "expo-image-picker",
         {
