@@ -120,11 +120,10 @@ function SessionLogBar({
           <TextInput
             value={reps}
             onChangeText={setReps}
-            error={showErrors && parsedReps === null ? t('common.invalidNumber') : undefined}
             accessibilityLabel={t('session.reps')}
             keyboardType="number-pad"
             selectTextOnFocus
-            style={styles.logInput}
+            style={[styles.logInput, showErrors && parsedReps === null && styles.logInputInvalid]}
           />
         </View>
         <View style={styles.logField}>
@@ -132,11 +131,10 @@ function SessionLogBar({
           <TextInput
             value={weight}
             onChangeText={setWeight}
-            error={showErrors && parsedWeight === null ? t('common.invalidNumber') : undefined}
             accessibilityLabel={t('progress.weightPlaceholder')}
             keyboardType="decimal-pad"
             selectTextOnFocus
-            style={styles.logInput}
+            style={[styles.logInput, showErrors && parsedWeight === null && styles.logInputInvalid]}
           />
         </View>
         <Button
@@ -145,6 +143,12 @@ function SessionLogBar({
           style={styles.logBtn}
         />
       </View>
+      {/* Sous la rangee, et non sous le champ : les deux saisies et le bouton restent alignes. */}
+      {showErrors && (parsedReps === null || parsedWeight === null) ? (
+        <Text style={styles.logError} accessibilityLiveRegion="polite">
+          {t('common.invalidNumber')}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -714,6 +718,8 @@ const makeStyles = (c: ThemeColors) => {
   logField: { flex: 1, gap: spacing.xxs },
   logFieldLabel: { fontSize: 11, fontFamily: fonts.sansSemi, color: c.textSecondary, textTransform: 'uppercase' },
   logInput: { textAlign: 'center', fontSize: 18, fontFamily: fonts.sansBold },
+  logInputInvalid: { borderColor: c.danger },
+  logError: { fontSize: 13, fontFamily: fonts.sans, color: c.danger },
   logBtn: { paddingHorizontal: 18 },
   replacementSafe: { flex: 1, backgroundColor: c.bg },
   replacementHeader: {

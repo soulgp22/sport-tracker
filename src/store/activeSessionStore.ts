@@ -20,17 +20,17 @@ const buildSessionFromActive = (active: ActiveSession): Session => ({
 });
 
 export const getLastLoggedWeight = (exerciseId: string, setIndex: number): number | null => {
-  const lastSession = useSessionStore.getState().getSessionsForExercise(exerciseId)[0];
-  const lastSets = (lastSession?.exercises ?? [])
-    .filter((exercise) => exercise.exerciseId === exerciseId)
-    .flatMap((exercise) => exercise.sets);
-  const proposedSet = lastSets[setIndex] ?? lastSets.at(-1);
-
-  if (!proposedSet) {
-    return null;
+  // Series FAITES seulement : une seance ecourtee garde aussi ses series prevues,
+  // et leur charge jamais soulevee (souvent 0) etait reproposee a chaque fois.
+  for (const session of useSessionStore.getState().getSessionsForExercise(exerciseId)) {
+    const sets = session.exercises
+      .filter((exercise) => exercise.exerciseId === exerciseId)
+      .flatMap((exercise) => exercise.sets);
+    const sameSet = sets[setIndex];
+    const proposedSet = sameSet?.completed ? sameSet : sets.filter((set) => set.completed).at(-1);
+    if (typeof proposedSet?.actualWeight === 'number') return proposedSet.actualWeight;
   }
-
-  return typeof proposedSet.actualWeight === 'number' ? proposedSet.actualWeight : null;
+  return null;
 };
 
 export const getRemainingRestSeconds = (active: ActiveSession | null): number => {

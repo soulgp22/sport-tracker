@@ -1624,6 +1624,8 @@ Trouvé le 2026-12-26.
 - **Repos à 0 s** : `rest || 90` prenait 0 pour une absence. Et un repos partait
   après une correction ou la dernière série.
 - **Journée vide** : la séance démarrait sans rien à faire et sans issue.
+- **« 0 kg » proposé** : la charge proposée venait de la dernière séance, séries
+  prévues mais jamais faites comprises. Seules les séries validées comptent.
 
 **Limites connues** : la durée d'une séance reprise compte l'interruption, et une
 séance oubliée n'expire pas (règle métier à décider).
@@ -1661,6 +1663,12 @@ canal vibrant, puis se figeait dès que l'app passait en arrière-plan.
 
 **Correctif** : une seule notification silencieuse « Reprise à 14:32:10 »,
 remplacée par « Repos terminé » grâce au même identifiant (`rest-timer`).
+
+**Limite mesurée** (émulateur Android 15, app fermée, repos de 2 min) : « Repos
+terminé » est arrivé 90 s en retard. Sans permission d'alarme exacte, Android peut
+décaler l'alarme de 75 % du délai. `SCHEDULE_EXACT_ALARM` a été retirée
+volontairement (docs/AUDIT_PLAYSTORE.md) : la remettre est une décision d'Islam.
+App ouverte, le minuteur reste exact.
 
 ## Recherche : écran bloqué, résultats d'une autre frappe
 

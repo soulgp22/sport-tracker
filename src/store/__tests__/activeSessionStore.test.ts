@@ -150,6 +150,19 @@ describe('startSession', () => {
     expect(sets[1].targetWeight).toBe(77.5);
     expect(sets[1].actualWeight).toBe(77.5);
   });
+
+  it('ne propose jamais la charge d’une serie prevue mais pas faite', () => {
+    const cutShort = makeSession('ecourtee', 'ex1', [62.5, 0], '2026-02-03T00:00:00.000Z');
+    cutShort.exercises[0].sets[1].completed = false;
+    const skipped = makeSession('passee', 'ex1', [0, 0], '2026-02-04T00:00:00.000Z');
+    for (const set of skipped.exercises[0].sets) set.completed = false;
+    useSessionStore.setState({ sessions: [skipped, cutShort] });
+
+    useActiveSessionStore.getState().startSession(makeProgram(), makeDay());
+
+    const sets = useActiveSessionStore.getState().active!.exercises[0].sets;
+    expect(sets.map((set) => set.actualWeight)).toEqual([62.5, 62.5]);
+  });
 });
 
 describe('journee sans serie', () => {
